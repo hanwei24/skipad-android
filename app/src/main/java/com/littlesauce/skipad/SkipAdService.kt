@@ -49,8 +49,11 @@ class SkipAdService : AccessibilityService() {
         private var instance: SkipAdService? = null
 
         private const val SCAN_INTERVAL_MS = 110L
+        /** 开屏前 2.5 秒用更密的节拍，尽量在广告出现的第一时间点掉。 */
+        private const val SCAN_INTERVAL_FAST_MS = 80L
+        private const val FAST_PHASE_MS = 2500L
         /** 窗口切换后第一拍扫描的延迟：避开系统入场动画（动画期间节点坐标不可靠）。 */
-        private const val FIRST_TICK_DELAY_MS = 150L
+        private const val FIRST_TICK_DELAY_MS = 100L
         /** 窗口进入后多久算「动画结束、bounds 可信」。 */
         private const val STABLE_WINDOW_MS = 450L
         private const val CLICK_COOLDOWN_MS = 1200L
@@ -239,6 +242,12 @@ class SkipAdService : AccessibilityService() {
         launchers = resolveLaunchers()
         refreshScreenSize()
         Prefs.initDefaults(this)
+        // 记忆规则换过一次判定口径：老规则里有「只有 viewId 没有文案」的猜测，清一次
+        if (Prefs.learnedSchema(this) < 2) {
+            Learned.clear(this)
+            Prefs.setLearnedSchema(this, 2)
+            DebugLog.add("LEARN", "记忆规则已按新口径重置")
+        }
         deviceProfile = DeviceProfile.ensure(this)
         deviceProfile?.let {
             DebugLog.add(
@@ -461,7 +470,12 @@ class SkipAdService : AccessibilityService() {
             runCatching { maybeSmartBlind(started) }
 
             val spent = SystemClock.uptimeMillis() - started
-            main.postDelayed(this, maxOf(40L, SCAN_INTERVAL_MS - spent))
+            val interval = if (started - windowStartAt < FAST_PHASE_MS) {
+                SCAN_INTERVAL_FAST_MS
+            } else {
+                SCAN_INTERVAL_MS
+            }
+            main.postDelayed(this, maxOf(40L, interval - spent))
         }
     }
 
@@ -524,6 +538,8 @@ class SkipAdService : AccessibilityService() {
             }
             val b = res.best
             if (b != null && (best == null || b.score > best.score)) best = b
+            // 已经拿到文本级强命中就别再扫其它窗口了，省下的时间用来点
+            if (b != null && b.tier == Detector.Tier.STRONG && !b.learned && b.score >= 100) break
         }
 
         if (bestResult != null) {
@@ -631,7 +647,12 @@ class SkipAdService : AccessibilityService() {
         if (cand.idName.isEmpty() && cand.label.isEmpty()) return
         // 只学「本来就有语义证据」的命中：弱证据（裸数字 / ×）本来就要靠广告页判定兜着，
         // 学成规则之后会在主界面上乱点（自测页 bare 用例踩过这个坑）。
-        // 没有 id 的规则还要求文案本身像跳过键，避免把「5」这种数字学进去。
+        // 另外，label 等于 id 说明这个候选只有 viewId、没有任何文案，
+        // 这种纯猜测学进去最危险（真机踩到：银行类应用的 tv_skip 被学成规则反复点）。
+        if (cand.label == cand.idName) {
+            DebugLog.add("LEARN", "只有 viewId 没有文案，不记入记忆（id=${cand.idName}）")
+            return
+        }
         if (cand.tier == Detector.Tier.WEAK) {
             DebugLog.add("LEARN", "弱证据命中不记入记忆")
             return

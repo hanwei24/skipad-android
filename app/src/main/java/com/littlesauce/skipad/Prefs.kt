@@ -22,6 +22,7 @@ object Prefs {
     private const val K_LEARN = "learn"
     private const val K_DIAG = "diag_dump"
     private const val K_SMART_BLIND = "smart_blind"
+    private const val K_LEARN_SCHEMA = "learn_schema"
     private const val K_DEVICE = "device_profile"
     private const val K_THEME = "theme_mode"
     private const val K_FIRST_RUN = "first_run_done"
@@ -98,6 +99,13 @@ object Prefs {
     /** 本机显示配置（首启实测，屏幕/导航变化时重测）。 */
     fun deviceProfile(c: Context): String? = sp(c).getString(K_DEVICE, null)
     fun setDeviceProfile(c: Context, v: String) = sp(c).edit().putString(K_DEVICE, v).apply()
+
+    /**
+     * 记忆规则的数据版本。老版本把「只有 viewId、没有文案」的候选也学了进去，
+     * 会反复点错（银行类应用的 tv_skip），升级时清一次。
+     */
+    fun learnedSchema(c: Context): Int = sp(c).getInt(K_LEARN_SCHEMA, 0)
+    fun setLearnedSchema(c: Context, v: Int) = sp(c).edit().putInt(K_LEARN_SCHEMA, v).apply()
 
     /** 实际生效的阈值。宽松模式只小幅下探，不会低到把弱证据放过去。 */
     fun effectiveMinScore(c: Context): Int = if (loose(c)) 45 else minScore(c)

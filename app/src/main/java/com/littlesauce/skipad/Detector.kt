@@ -217,6 +217,13 @@ object Detector {
         }
         walk(root, 0, ctx)
 
+        // 广告容器只有在「整页很空」时才算数。
+        // 高德首页常驻一个 fl_splash_container（全屏、id 里带 splash），但它上面
+        // 有一整屏可点组件——那是主界面，不是广告。迅雷的开屏页则只有两个空容器。
+        if (ctx.adContainerRaw && ctx.interactiveCount <= 6 && ctx.textNodeCount <= 6) {
+            ctx.adContainer = true
+        }
+
         val adPage = ctx.likelyAdPage()
         val best = decide(ctx, adPage, minScore)
 
@@ -274,6 +281,8 @@ object Detector {
         var learnedId: String? = null
         var learnedLabel: String? = null
         var offscreen = 0
+        /** 见到过「像开屏广告容器」的 id，最终是否算数由整页稀疏度决定。 */
+        var adContainerRaw = false
         var adContainer = false
 
         fun fromTargetWindow(): Boolean =
@@ -362,6 +371,9 @@ object Detector {
         val id = if (fullId.contains(":id/")) fullId.substringAfter(":id/") else fullId
         val cls = node.className?.toString().orEmpty()
 
+        // 可交互计数放在最前面：没有文字/id 的按钮也要算，否则"页面很空"会被高估。
+        if (node.isClickable) ctx.interactiveCount++
+
         if (text.isEmpty() && desc.isEmpty() && id.isEmpty()) {
             // 仍然统计图片面积，用于页面判定
             if (cls.contains("ImageView") || cls.contains("VideoView") || cls.contains("SurfaceView")) {
@@ -392,13 +404,12 @@ object Detector {
         if (id.contains("splash") || id.contains("ad_container") ||
             id.contains("adcontainer") || id.contains("ad_splash")
         ) {
-            if (area > screenArea * 0.30) ctx.adContainer = true
+            if (area > screenArea * 0.30) ctx.adContainerRaw = true
         }
 
         if (area > screenArea * 0.40) return          // 整屏容器
 
         // ---------- 页面特征 ----------
-        if (node.isClickable) ctx.interactiveCount++
         if (text.isNotEmpty()) ctx.textNodeCount++
         if (cls.contains("ImageView") || cls.contains("VideoView") || cls.contains("SurfaceView")) {
             if (area > ctx.maxImageArea) ctx.maxImageArea = area
