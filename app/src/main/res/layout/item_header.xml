@@ -47,6 +47,37 @@
             android:textColor="@color/text_tertiary" />
     </LinearLayout>
 
+    <!-- 版本号 + 更新记录入口 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnVersion"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:minWidth="0dp"
+            android:paddingStart="13dp"
+            android:paddingEnd="13dp"
+            android:text="v1.15.0 ›"
+            android:textAllCaps="false"
+            android:textSize="11sp"
+            app:cornerRadius="16dp" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="9dp"
+            android:text="@string/version_hint"
+            android:textSize="10sp"
+            android:textColor="@color/text_tertiary" />
+    </LinearLayout>
+
     <!-- 状态卡 -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
@@ -610,44 +641,6 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:paddingTop="8dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/report_switch"
-                    android:textSize="12sp"
-                    android:textColor="@color/text_secondary" />
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/swReport"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/report_hint"
-                android:textSize="11sp"
-                android:lineSpacingExtra="2dp"
-                android:textColor="@color/text_tertiary" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnReport"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:text="@string/report_settings"
-                android:textSize="12sp"
-                android:textAllCaps="false" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
                 android:paddingTop="4dp">
 
                 <TextView
@@ -663,6 +656,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content" />
             </LinearLayout>
+
 
             <TextView
                 android:layout_width="match_parent"

@@ -56,23 +56,6 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
                 Learned.clear(this)
                 DebugLog.add("LEARN", "已清空全部记忆规则（adb）")
             }
-            if (i.hasExtra("report")) {
-                Prefs.setReport(this, i.getBooleanExtra("report", false))
-                DebugLog.add("CFG", "失败自动上报 = ${Prefs.report(this)}（adb）")
-            }
-            i.getStringExtra("reportUrl")?.let {
-                Prefs.setReportUrl(this, it)
-                DebugLog.add("CFG", "上报地址 = $it（adb）")
-            }
-            if (i.hasExtra("reportTree")) {
-                Prefs.setReportTree(this, i.getBooleanExtra("reportTree", true))
-            }
-            if (i.getBooleanExtra("syncNow", false)) {
-                Thread {
-                    val r = SkipAdService.syncNow(this)
-                    DebugLog.add("RPT", "手动同步：$r")
-                }.start()
-            }
             if (i.hasExtra("capture")) {
                 val on = i.getBooleanExtra("capture", false)
                 Prefs.setCapture(this, on)
@@ -154,15 +137,6 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         DebugLog.add("CFG", "广告容器智能盲点 = $enabled")
     }
 
-    override fun onReportChanged(enabled: Boolean) {
-        Prefs.setReport(this, enabled)
-        DebugLog.add("CFG", "失败自动上报 = $enabled")
-        if (enabled && Prefs.reportUrl(this).isEmpty()) {
-            toast("还要在「服务器地址与同步」里填地址")
-        }
-        loadApps()
-    }
-
     override fun onCaptureChanged(enabled: Boolean) {
         Prefs.setCapture(this, enabled)
         DebugLog.add("CAP", "持续记录 = $enabled")
@@ -179,53 +153,53 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         showTextDialog("持续记录日志", Capture.info(this))
     }
 
-    override fun onReportSettings() {
-        val pad = dp(20)
-        val url = android.widget.EditText(this).apply {
-            hint = "http://192.168.31.10:8787"
-            setText(Prefs.reportUrl(this@MainActivity))
-            setSingleLine()
-            setPadding(pad, pad, pad, pad)
-        }
-        val token = android.widget.EditText(this).apply {
-            hint = "可选：上报令牌"
-            setText(Prefs.reportToken(this@MainActivity))
-            setSingleLine()
-            setPadding(pad, pad, pad, pad)
-        }
-        val body = android.widget.LinearLayout(this).apply {
+    /** 版本号点开的更新记录：分组、加粗、留白，长文也能读。 */
+    override fun onShowChangelog() {
+        val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
+
+        val box = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            addView(android.widget.TextView(this@MainActivity).apply {
-                text = "只连你自己填的服务器；留空则完全不联网。\n" + FailReport.summary(this@MainActivity)
-                textSize = 12f
-                setPadding(pad, pad, pad, dp(8))
-            })
-            addView(url)
-            addView(token)
+            setPadding(px(22), px(16), px(22), px(6))
         }
 
+        val now = Changelog.current(this)
+        box.addView(android.widget.TextView(this).apply {
+            text = "当前版本 v${Changelog.currentVersion(this@MainActivity)}"
+            textSize = 12f
+            setTextColor(getColor(R.color.text_secondary))
+            setPadding(0, 0, 0, px(10))
+        })
+
+        Changelog.entries.forEach { entry ->
+            val isCurrent = entry.version == now.version
+            box.addView(android.widget.TextView(this).apply {
+                text = buildString {
+                    append("v").append(entry.version)
+                    if (isCurrent) append("   当前版本")
+                    append("      ").append(entry.date)
+                }
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(getColor(if (isCurrent) R.color.ok else R.color.text_primary))
+                setPadding(0, px(14), 0, px(6))
+            })
+            entry.highlights.forEach { line ->
+                box.addView(android.widget.TextView(this).apply {
+                    text = "·  $line"
+                    textSize = 12.5f
+                    setTextColor(getColor(R.color.text_secondary))
+                    setLineSpacing(px(3).toFloat(), 1f)
+                })
+            }
+        }
+
+        val scroll = android.widget.ScrollView(this).apply { addView(box) }
+
         AlertDialog.Builder(this)
-            .setTitle("失败上报与规则同步")
-            .setView(body)
-            .setPositiveButton("保存") { _, _ ->
-                Prefs.setReportUrl(this, url.text.toString())
-                Prefs.setReportToken(this, token.text.toString())
-                toast("已保存")
-                loadApps()
-            }
-            .setNeutralButton("上传并同步") { _, _ ->
-                Prefs.setReportUrl(this, url.text.toString())
-                Prefs.setReportToken(this, token.text.toString())
-                Thread {
-                    val r = SkipAdService.syncNow(this)
-                    runOnUiThread { showTextDialog("上传与同步结果", r) }
-                }.start()
-            }
-            .setNegativeButton("清空队列") { _, _ ->
-                FailReport.clear(this)
-                toast("已清空")
-                loadApps()
-            }
+            .setTitle("更新记录")
+            .setView(scroll)
+            .setPositiveButton("知道了", null)
             .show()
     }
 

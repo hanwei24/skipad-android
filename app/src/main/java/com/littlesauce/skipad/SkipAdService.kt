@@ -137,14 +137,6 @@ class SkipAdService : AccessibilityService() {
                 .getOrElse { "自检失败: ${it.message}" }
         }
 
-        /** 供 UI 调用：手动上传队列 + 同步规则。 */
-        fun syncNow(ctx: Context): String {
-            if (!Prefs.report(ctx)) return "先打开「失败自动上报」并填写服务器地址"
-            val up = FailReport.flush(ctx)
-            val rules = FailReport.syncRules(ctx)
-            return "$up\n$rules"
-        }
-
         /**
          * 供调试版「手势自测」调用：往屏幕中心派发一次坐标点击。
          * 返回值只是派发结果，是否真的落到应用上要看探针页有没有收到触摸。
@@ -270,14 +262,6 @@ class SkipAdService : AccessibilityService() {
                         "内容区${p.contentRect().height()}"
             )
         }
-        // 开了失败上报的话，连接时把上次没传完的报告补传，并拉一次规则包
-        if (Prefs.report(this)) {
-            Thread {
-                FailReport.flush(this)
-                if (Prefs.reportUrl(this).isNotEmpty()) FailReport.syncRules(this)
-            }.start()
-        }
-
         // 持续记录：把日志与广告页完整树写到外部目录，换电脑后直接 adb pull
         if (Prefs.capture(this)) {
             val p = deviceProfile
@@ -497,12 +481,7 @@ class SkipAdService : AccessibilityService() {
                     )
                     DebugLog.add("FAIL", "$p 判定为广告页仍未命中，已记录")
                 }
-                if (p != null && !hitOnce && (sawAdPage || sawAdContainer)) {
-                    reportFailure(
-                        if (smartBlindCount > 0) "blind_failed" else "no_match",
-                        "窗口结束未命中：adPage=$sawAdPage adContainer=$sawAdContainer 盲点=$smartBlindCount 扫描=$tickCount"
-                    )
-                }
+
                 DebugLog.add(
                     "SCAN",
                     "窗口结束 pkg=$p 扫描${tickCount}次 命中=$hitOnce 空root=$nullRootCount " +
@@ -569,14 +548,11 @@ class SkipAdService : AccessibilityService() {
         val lLabel = learnedRule?.label
         val topInset = deviceProfile?.topInset ?: 0
         val bottomInset = deviceProfile?.bottomInset ?: 0
-        val pack = RuleBook.forPkg(this, pkg)
-        val extraIds = pack?.ids?.toTypedArray() ?: emptyArray()
-        val extraLabels = pack?.labels?.toTypedArray() ?: emptyArray()
         for (root in roots) {
             val res = runCatching {
                 Detector.scan(
                     root, screenW, screenH, minScore, 90L, pkg, looseGeo, lId, lLabel,
-                    topInset, bottomInset, extraIds, extraLabels
+                    topInset, bottomInset
                 )
             }.getOrElse {
                 Detector.ScanResult(null, emptyList(), 0, 0L, false, false, "")
@@ -666,7 +642,6 @@ class SkipAdService : AccessibilityService() {
                 clickCooldownUntil = 0L
                 lastHitSig = null
                 DebugLog.add("VERIFY", "「${lastLabel}」点击后仍在，自动改用手势重试")
-                reportFailure("click_ineffective", "点击 900ms 后按钮仍在：${lastLabel}")
             }
         }
 
@@ -984,25 +959,6 @@ class SkipAdService : AccessibilityService() {
             if (!ok) DebugLog.add("GEST", "dispatchGesture 直接返回 false")
             ok
         }.getOrDefault(false)
-    }
-
-    /** 失败留证（仅在用户打开「失败自动上报」时生效）。 */
-    private fun reportFailure(type: String, reason: String) {
-        if (!Prefs.report(this)) return
-        val pkg = activePkg ?: return
-        val tree = if (Prefs.reportTree(this)) {
-            runCatching {
-                rootInActiveWindow?.let { DiagDump.describe(it, screenW, screenH) }
-            }.getOrNull()
-        } else {
-            null
-        }
-        FailReport.enqueue(
-            this, pkg, type, reason, lastScanNote,
-            maxLabelSeen, maxIdSeen, maxScoreSeen, maxTierSeen,
-            tree, deviceProfile
-        )
-        main.postDelayed({ Thread { FailReport.flush(this) }.start() }, 800L)
     }
 
     // ------------------------------------------------------------------ 识别现场录制
@@ -1392,3 +1348,4 @@ class SkipAdService : AccessibilityService() {
         runCatching { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
     }
 }
+

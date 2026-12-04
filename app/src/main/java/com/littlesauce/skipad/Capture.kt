@@ -123,3 +123,10 @@ object Capture {
         dir(c).listFiles()?.forEach { it.delete() }
     }
 }
+
+/** 版本号读取（各 flavor 都没有 BuildConfig.VERSION_NAME 的稳定访问方式，这里走 PackageManager）。 */
+object BuildConfigCompat {
+    fun versionName(c: Context): String = runCatching {
+        c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: ""
+    }.getOrDefault("")
+}

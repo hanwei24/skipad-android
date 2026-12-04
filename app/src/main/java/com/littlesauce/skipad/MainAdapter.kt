@@ -29,10 +29,9 @@ class MainAdapter(
         fun onLooseChanged(enabled: Boolean)
         fun onAggressiveChanged(enabled: Boolean)
         fun onSmartBlindChanged(enabled: Boolean)
-        fun onReportChanged(enabled: Boolean)
-        fun onReportSettings()
         fun onCaptureChanged(enabled: Boolean)
         fun onCaptureInfo()
+        fun onShowChangelog()
         fun onLearnChanged(enabled: Boolean)
         fun onDiagChanged(enabled: Boolean)
         fun onThemeChanged(mode: Int)
@@ -202,10 +201,12 @@ class MainAdapter(
         bindSwitch(b.swLoose, Prefs.loose(ctx)) { callbacks.onLooseChanged(it) }
         bindSwitch(b.swAggressive, Prefs.aggressive(ctx)) { callbacks.onAggressiveChanged(it) }
         bindSwitch(b.swSmartBlind, Prefs.smartBlind(ctx)) { callbacks.onSmartBlindChanged(it) }
-        bindSwitch(b.swReport, Prefs.report(ctx)) { callbacks.onReportChanged(it) }
-        b.btnReport.setOnClickListener { callbacks.onReportSettings() }
         bindSwitch(b.swCapture, Prefs.capture(ctx)) { callbacks.onCaptureChanged(it) }
         b.btnCaptureInfo.setOnClickListener { callbacks.onCaptureInfo() }
+
+        // 版本号：点一下看更新记录
+        b.btnVersion.text = "v${Changelog.currentVersion(ctx)} ›"
+        b.btnVersion.setOnClickListener { callbacks.onShowChangelog() }
         bindSwitch(b.swLearn, Prefs.learn(ctx)) { callbacks.onLearnChanged(it) }
 
         // 主题（注意：这里不能 clearOnButtonCheckedListeners，否则会把

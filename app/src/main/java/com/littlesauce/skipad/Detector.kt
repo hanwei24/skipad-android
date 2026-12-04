@@ -182,12 +182,10 @@ object Detector {
         learnedId: String? = null,
         learnedLabel: String? = null,
         topInset: Int = 0,
-        bottomInset: Int = 0,
-        extraIds: Array<String> = emptyArray(),
-        extraLabels: Array<String> = emptyArray()
+        bottomInset: Int = 0
     ): Candidate? = scan(
         root, screenW, screenH, minScore, BUDGET_MS, targetPkg, looseGeometry,
-        learnedId, learnedLabel, topInset, bottomInset, extraIds, extraLabels
+        learnedId, learnedLabel, topInset, bottomInset
     ).best
 
     fun scan(
@@ -201,17 +199,13 @@ object Detector {
         learnedId: String? = null,
         learnedLabel: String? = null,
         topInset: Int = 0,
-        bottomInset: Int = 0,
-        extraIds: Array<String> = emptyArray(),
-        extraLabels: Array<String> = emptyArray()
+        bottomInset: Int = 0
     ): ScanResult {
         if (screenW <= 0 || screenH <= 0) {
             return ScanResult(null, emptyList(), 0, 0L, false, false, "")
         }
         val ctx = Ctx(screenW, screenH, budgetMs, looseGeometry)
         ctx.targetPkg = targetPkg
-        ctx.extraIds = extraIds
-        ctx.extraLabels = extraLabels
         ctx.topInset = topInset.coerceIn(0, screenH - 1)
         ctx.bottomInset = bottomInset.coerceIn(0, screenH - 1 - ctx.topInset)
         ctx.learnedId = learnedId?.lowercase(Locale.ROOT)
@@ -286,9 +280,6 @@ object Detector {
         // 按应用记忆：本应用上次成功跳过的控件的 viewId / 文案
         var learnedId: String? = null
         var learnedLabel: String? = null
-        /** 服务端规则包给这个包补充的「可信 id / 可信文案」。 */
-        var extraIds: Array<String> = emptyArray()
-        var extraLabels: Array<String> = emptyArray()
         var offscreen = 0
         /** 见到过「像开屏广告容器」的 id，最终是否算数由整页稀疏度决定。 */
         var adContainerRaw = false
@@ -479,11 +470,6 @@ object Detector {
             return
         }
 
-        // ---------- 规则包：服务端下发过的文案 / id 直接算数 ----------
-        if (text.isNotEmpty() && ctx.extraLabels.any { it == text }) {
-            ctx.strong.add(Candidate(node, Tier.STRONG, 100, Rect(r), label, id, "规则包文案"))
-            return
-        }
 
         // ---------- 分级 ----------
 
@@ -521,11 +507,6 @@ object Detector {
             semanticEvidence = true
             idEvidence = true
             hintReason = "id 自证 ${CERTAIN_ID_HINTS.first { id.contains(it) }}"
-        } else if (id.isNotEmpty() && ctx.extraIds.any { id == it || id.contains(it) }) {
-            hintScore += 46
-            semanticEvidence = true
-            idEvidence = true
-            hintReason = "规则包 id"
         } else if (id.isNotEmpty() && GENERIC_ID_HINTS.any { id.contains(it) }) {
             hintScore += 36
             idEvidence = true
@@ -653,3 +634,4 @@ object Detector {
         return false
     }
 }
+
