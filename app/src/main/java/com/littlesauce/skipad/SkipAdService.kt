@@ -57,9 +57,11 @@ class SkipAdService : AccessibilityService() {
         /** 窗口进入后多久算「动画结束、bounds 可信」。 */
         private const val STABLE_WINDOW_MS = 450L
         /** 超过这个时间还没见到任何广告信号、且页面很"满"，就认定是应用主界面，停止扫描。 */
-        private const val MAIN_PAGE_GUARD_MS = 4000L
+        private const val MAIN_PAGE_GUARD_MS = 1200L
         /** 刚跳完广告后，紧接着的那个窗口只扫这么久（防止在应用内部误点）。 */
         private const val POST_AD_WINDOW_MS = 1200L
+        /** 同一应用内部换页面时只扫这么久（开屏广告只在启动/刻意跳转时出现，没必要扫 10 秒）。 */
+        private const val IN_APP_WINDOW_MS = 2500L
         private const val CLICK_COOLDOWN_MS = 1200L
         private const val SAME_TARGET_GUARD_MS = 3000L
         /** 点完之后多久回头确认「按钮真的没了」，确认过了才写进记忆。 */
@@ -203,6 +205,9 @@ class SkipAdService : AccessibilityService() {
     private var adContainerNow = false
     /** 最近一拍是否仍是空白启动页。 */
     private var blankPageNow = false
+    /** 最近一拍页面上的广告字样 / 跳过字样（用于判断"这到底是不是广告页"）。 */
+    private var adLabelNow = false
+    private var skipWordNow = false
 
     // 一轮窗口内的统计
     private var tickCount = 0
@@ -214,6 +219,8 @@ class SkipAdService : AccessibilityService() {
     private var maxTierSeen = ""
     /** 本轮窗口已确认是应用主界面，不再被内容变化事件重新拉起扫描。 */
     private var windowGaveUp = false
+    /** 「页面不像广告，跳过点击」只记一次，避免刷日志。 */
+    private var clickBlockedLogged = false
 
     /** 上一次成功跳过的时间与包名：刚跳完紧接着切换的窗口只扫一小会儿，避免在应用内部继续点。 */
     private var lastSkipPkg: String? = null
@@ -438,7 +445,14 @@ class SkipAdService : AccessibilityService() {
             // 刚跳过广告后的第一个窗口（通常是广告页 → 应用主页）：只扫 1.2 秒，
             // 否则会在已经进入的应用界面里继续按广告逻辑找「跳过」并误点。
             val justSkipped = pkg == lastSkipPkg && SystemClock.uptimeMillis() - lastSkipAt < 3000L
-            val windowMs = if (justSkipped) POST_AD_WINDOW_MS else Prefs.windowMs(this)
+            // 同一应用内部换页面：只扫 2.5 秒。开屏广告只在「启动」或「刻意跳转」时出现，
+            // 应用内翻页扫满 10 秒既费电又容易误点。
+            val inApp = pkg == activePkg
+            val windowMs = when {
+                justSkipped -> POST_AD_WINDOW_MS
+                inApp -> IN_APP_WINDOW_MS
+                else -> Prefs.windowMs(this)
+            }
             windowStartAt = SystemClock.uptimeMillis()
             deadline = windowStartAt + windowMs
             if (justSkipped) DebugLog.add("SCAN", "$pkg 刚跳完广告，本轮只扫 ${windowMs}ms")
@@ -458,6 +472,7 @@ class SkipAdService : AccessibilityService() {
             maxIdSeen = ""
             maxTierSeen = ""
             windowGaveUp = false
+            clickBlockedLogged = false
             autoTier = -1
             pendingVerifyAt = 0L
             lastLabel = null
@@ -575,6 +590,8 @@ class SkipAdService : AccessibilityService() {
         var totalVisited = 0
         var adContainerSeen = false
         var blankSeen = false
+        var adLabelSeen = false
+        var skipWordSeen = false
         var maxInteractive = 0
 
         val looseGeo = autoTier >= 2
@@ -594,6 +611,8 @@ class SkipAdService : AccessibilityService() {
             totalVisited += res.visited
             if (res.adContainer) adContainerSeen = true
             if (res.blankPage) blankSeen = true
+            if (res.adLabel) adLabelSeen = true
+            if (res.skipWord) skipWordSeen = true
             if (res.interactive > maxInteractive) maxInteractive = res.interactive
             if (res.top.isNotEmpty()) {
                 val curBest = bestResult?.top?.firstOrNull()?.score ?: -1
@@ -627,6 +646,15 @@ class SkipAdService : AccessibilityService() {
         if (blankSeen) sawBlankPage = true
         adContainerNow = adContainerSeen
         blankPageNow = blankSeen
+        adLabelNow = adLabelSeen
+        skipWordNow = skipWordSeen
+
+        // 「这一拍照样像不像广告页」——注意全部用**本拍**信号，不能用累积的 sawAdPage，
+        // 否则广告页关掉、同窗口里换成应用主界面之后，仍然会按广告逻辑点。
+        val adPageNow = bestResult?.adPage == true
+        val pageAdLike = adPageNow || adContainerNow || blankPageNow || adLabelNow || skipWordNow
+        // 应用主界面：一堆可点控件，且没有任何广告特征
+        val denseAppUi = maxInteractive >= 10 && !adContainerNow && !adLabelNow
 
         if (sawAdPage || adContainerNow) {
             captureAdTree(
@@ -637,14 +665,12 @@ class SkipAdService : AccessibilityService() {
             )
         }
 
-        // 已经确定进的是应用主界面（一堆可点控件、没有任何广告信号），就别再继续扫了：
-        // 否则应用内部一个「跳过 / 关闭」的引导控件、或者记忆规则都可能被误点。
-        if (!hitOnce && !sawAdPage && !sawAdContainer &&
-            now - windowStartAt > MAIN_PAGE_GUARD_MS && maxInteractive >= 12
-        ) {
-            DebugLog.add("SCAN", "$pkg 看起来已是应用主界面（可交互 $maxInteractive），提前结束扫描")
-            windowGaveUp = true
+        // 已经确定进的是应用主界面（一堆可点控件、没有任何广告特征）→ 立刻收工，
+        // 别再扫、更别再点。几乎所有「已经进应用了还在跳广告」都是这里漏掉的。
+        if (!hitOnce && denseAppUi && now - windowStartAt > MAIN_PAGE_GUARD_MS) {
+            DebugLog.add("SCAN", "$pkg 已是应用主界面（可交互 $maxInteractive），停止扫描")
             scanning = false
+            windowGaveUp = true
             return
         }
 
@@ -696,6 +722,22 @@ class SkipAdService : AccessibilityService() {
         }
 
         val hit = best ?: return
+
+        // 最后一道闸：只允许在「真的像广告页」的界面上点击。
+        //   - 广告页判定 / 广告容器 / 空白启动页 → 放行
+        //   - 只有「广告字样 / 跳过字样」时，还要求页面不是那种一堆控件的应用主界面
+        val allowClick = adPageNow || adContainerNow || blankPageNow ||
+                ((adLabelNow || skipWordNow) && !denseAppUi)
+        if (!allowClick) {
+            if (!clickBlockedLogged) {
+                clickBlockedLogged = true
+                DebugLog.add(
+                    "SCAN",
+                    "$pkg 页面不像广告（可交互 $maxInteractive 广告字样=$adLabelNow 跳过字样=$skipWordNow），跳过点击"
+                )
+            }
+            return
+        }
 
         // 窗口入场动画期间节点 bounds 会整体缩放（实测 1440 宽报成 753~776），
         // 语义点击不受影响，但坐标兜底会点到空气。非可点击控件先等窗口稳定再点。
@@ -1442,4 +1484,6 @@ class SkipAdService : AccessibilityService() {
         runCatching { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
     }
 }
+
+
 

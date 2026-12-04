@@ -74,6 +74,10 @@ object Detector {
         val interactive: Int = 0,
         /** 本轮扫到的文字节点数。 */
         val textNodes: Int = 0,
+        /** 页面里出现了「广告 / 推广 / 赞助」之类字样。 */
+        val adLabel: Boolean = false,
+        /** 页面里出现了「跳过 / Skip」字样。 */
+        val skipWord: Boolean = false,
         /**
          * 空白页：整棵树 0 个可点、文字 ≤2，且根节点铺满屏幕。
          * 知乎的开屏就是这样——纯图片/ Surface 绘制，一个跳过节点都没有。
@@ -254,6 +258,8 @@ object Detector {
             adContainer = ctx.adContainer,
             interactive = ctx.interactiveCount,
             textNodes = ctx.textNodeCount,
+            adLabel = ctx.hasAdLabel,
+            skipWord = ctx.hasSkipWord,
             blankPage = ctx.blankPage(root)
         )
     }

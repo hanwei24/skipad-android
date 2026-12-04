@@ -89,6 +89,22 @@ object Prefs {
     fun learn(c: Context): Boolean = sp(c).getBoolean(K_LEARN, true)
     fun setLearn(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_LEARN, v).apply()
 
+    /** 实际生效的阈值。宽松模式只小幅下探，不会低到把弱证据放过去。 */
+    fun effectiveMinScore(c: Context): Int = if (loose(c)) 45 else minScore(c)
+
+    fun theme(c: Context): Int = sp(c).getInt(K_THEME, THEME_FOLLOW)
+    fun setTheme(c: Context, v: Int) = sp(c).edit().putInt(K_THEME, v).apply()
+
+    fun isFirstRun(c: Context): Boolean = !sp(c).getBoolean(K_FIRST_RUN, false)
+    fun setFirstRunDone(c: Context) = sp(c).edit().putBoolean(K_FIRST_RUN, true).apply()
+
+    fun deviceProfile(c: Context): String? = sp(c).getString(K_DEVICE, null)
+    fun setDeviceProfile(c: Context, v: String) = sp(c).edit().putString(K_DEVICE, v).apply()
+
+    /** 记忆规则的数据版本（口径变更时清一次）。 */
+    fun learnedSchema(c: Context): Int = sp(c).getInt(K_LEARN_SCHEMA, 0)
+    fun setLearnedSchema(c: Context, v: Int) = sp(c).edit().putInt(K_LEARN_SCHEMA, v).apply()
+
     /** 记录识别现场：把目标应用开屏时的无障碍树落盘，排查「为什么跳不过」用。 */
     fun diag(c: Context): Boolean = sp(c).getBoolean(K_DIAG, false)
     fun setDiag(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_DIAG, v).apply()
@@ -100,30 +116,6 @@ object Prefs {
     /** 持续记录：把运行日志和广告页完整树持续写到文件，供事后排查。 */
     fun capture(c: Context): Boolean = sp(c).getBoolean(K_CAPTURE, false)
     fun setCapture(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_CAPTURE, v).apply()
-
-    /** 本机显示配置（首启实测，屏幕/导航变化时重测）。 */
-    fun deviceProfile(c: Context): String? = sp(c).getString(K_DEVICE, null)
-    fun setDeviceProfile(c: Context, v: String) = sp(c).edit().putString(K_DEVICE, v).apply()
-
-    /**
-     * 记忆规则的数据版本。老版本把「只有 viewId、没有文案」的候选也学了进去，
-     * 会反复点错（银行类应用的 tv_skip），升级时清一次。
-     */
-    fun learnedSchema(c: Context): Int = sp(c).getInt(K_LEARN_SCHEMA, 0)
-    fun setLearnedSchema(c: Context, v: Int) = sp(c).edit().putInt(K_LEARN_SCHEMA, v).apply()
-
-    /** 实际生效的阈值。宽松模式只小幅下探，不会低到把弱证据放过去。 */
-    fun effectiveMinScore(c: Context): Int = if (loose(c)) 45 else minScore(c)
-
-    // ------------------------------------------------------------------ 外观
-
-    fun theme(c: Context): Int = sp(c).getInt(K_THEME, THEME_FOLLOW)
-    fun setTheme(c: Context, v: Int) = sp(c).edit().putInt(K_THEME, v).apply()
-
-    // ------------------------------------------------------------------ 引导
-
-    fun isFirstRun(c: Context): Boolean = !sp(c).getBoolean(K_FIRST_RUN, false)
-    fun setFirstRunDone(c: Context) = sp(c).edit().putBoolean(K_FIRST_RUN, true).apply()
 
     // ------------------------------------------------------------------ 应用黑名单
 
@@ -145,4 +137,5 @@ object Prefs {
         sp(c).edit().putStringSet(K_DISABLED, set).apply()
     }
 }
+
 

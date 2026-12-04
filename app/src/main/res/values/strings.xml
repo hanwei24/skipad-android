@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">跳跳</string>
     <string name="service_label">跳跳·开屏跳过</string>
     <string name="service_description">监听应用启动后的窗口变化，自动识别开屏广告上的「跳过 / Skip」按钮并模拟点击。本服务不采集、不上传任何内容。</string>
@@ -84,3 +84,4 @@
     <string name="ob_status_done">已完成</string>
     <string name="ob_status_todo">待设置</string>
 </resources>
+
