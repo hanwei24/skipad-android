@@ -277,6 +277,29 @@ class SkipAdService : AccessibilityService() {
                 if (Prefs.reportUrl(this).isNotEmpty()) FailReport.syncRules(this)
             }.start()
         }
+
+        // 持续记录：把日志与广告页完整树写到外部目录，换电脑后直接 adb pull
+        if (Prefs.capture(this)) {
+            val p = deviceProfile
+            val path = Capture.start(
+                this,
+                buildString {
+                    append("===== 跳跳持续记录 =====\n")
+                    append("版本 ").append(BuildConfigCompat.versionName(this@SkipAdService))
+                    append("  ").append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(Date()))
+                    append('\n')
+                    if (p != null) {
+                        append("机型 ").append(p.displayName()).append("（").append(p.model).append("）")
+                        append("  ").append(p.screenW).append('x').append(p.screenH)
+                        append("  ").append(p.densityDpi).append("dpi")
+                        append("  状态栏").append(p.topInset).append(" 导航").append(p.bottomInset)
+                        append("  ").append(p.navText).append('\n')
+                    }
+                    append("链式触发：广告页/广告容器窗口会额外落完整无障碍树\n")
+                }
+            )
+            DebugLog.add("CAP", "持续记录已开启：$path")
+        }
         // 连接后自动跑一次轻量自检并留痕，方便换机 / 换分辨率后排查
         runCatching {
             val roots = collectRoots()
@@ -590,6 +613,15 @@ class SkipAdService : AccessibilityService() {
         if (bestResult?.adPage == true) sawAdPage = true
         if (adContainerSeen) sawAdContainer = true
         adContainerNow = adContainerSeen
+
+        if (sawAdPage || adContainerNow) {
+            captureAdTree(
+                roots,
+                "pkg=$pkg adPage=$sawAdPage container=$adContainerNow " +
+                        "best=${best?.let { "${it.tier} ${it.score}「${it.label}」" } ?: "无"} " +
+                        "盲点=$smartBlindCount"
+            )
+        }
 
         // 盲点后广告真的消失了 → 记住这个应用该用第几发锚点
         if (pendingBlindAt > 0 && !adContainerNow && now - pendingBlindAt < 2600) {
@@ -974,6 +1006,26 @@ class SkipAdService : AccessibilityService() {
     }
 
     // ------------------------------------------------------------------ 识别现场录制
+
+    private var lastCaptureAt = 0L
+
+    /**
+     * 开了「持续记录」时，把广告页/广告容器窗口的**完整树**写进日志文件。
+     *
+     * 这是排查「偶尔跳不过」的核心证据：既能看到那一刻所有窗口的控件，
+     * 也能对上同一时刻的 CLICK / FAIL / BLIND 日志行。
+     */
+    private fun captureAdTree(roots: List<AccessibilityNodeInfo>, note: String) {
+        if (!Capture.isActive()) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastCaptureAt < 700L) return
+        lastCaptureAt = now
+        Capture.line("TREE", "──────── $note ────────")
+        roots.forEachIndexed { i, root ->
+            val text = runCatching { DiagDump.describe(root, screenW, screenH) }.getOrNull() ?: return@forEachIndexed
+            Capture.line("TREE", "窗口 ${i + 1}/${roots.size}\n$text")
+        }
+    }
 
     /**
      * 手动复现时用：只要前台换到别的应用（含浏览器 / 黑名单应用），就定时采几帧。

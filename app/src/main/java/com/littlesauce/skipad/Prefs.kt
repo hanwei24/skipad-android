@@ -27,6 +27,7 @@ object Prefs {
     private const val K_REPORT_TREE = "report_tree"
     private const val K_REPORT_URL = "report_url"
     private const val K_REPORT_TOKEN = "report_token"
+    private const val K_CAPTURE = "capture_log"
     private const val K_DEVICE = "device_profile"
     private const val K_THEME = "theme_mode"
     private const val K_FIRST_RUN = "first_run_done"
@@ -116,6 +117,10 @@ object Prefs {
 
     fun reportToken(c: Context): String = sp(c).getString(K_REPORT_TOKEN, "") ?: ""
     fun setReportToken(c: Context, v: String) = sp(c).edit().putString(K_REPORT_TOKEN, v.trim()).apply()
+
+    /** 持续记录：把运行日志和广告页完整树持续写到文件，供事后排查。 */
+    fun capture(c: Context): Boolean = sp(c).getBoolean(K_CAPTURE, false)
+    fun setCapture(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_CAPTURE, v).apply()
 
     /** 本机显示配置（首启实测，屏幕/导航变化时重测）。 */
     fun deviceProfile(c: Context): String? = sp(c).getString(K_DEVICE, null)

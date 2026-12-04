@@ -73,6 +73,12 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
                     DebugLog.add("RPT", "手动同步：$r")
                 }.start()
             }
+            if (i.hasExtra("capture")) {
+                val on = i.getBooleanExtra("capture", false)
+                Prefs.setCapture(this, on)
+                if (on) Capture.start(this, "===== 跳跳持续记录（adb 开启）=====\n") else Capture.stop()
+                DebugLog.add("CAP", "持续记录 = $on（adb）")
+            }
         }
 
         // 首次打开引导
@@ -155,6 +161,22 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             toast("还要在「服务器地址与同步」里填地址")
         }
         loadApps()
+    }
+
+    override fun onCaptureChanged(enabled: Boolean) {
+        Prefs.setCapture(this, enabled)
+        DebugLog.add("CAP", "持续记录 = $enabled")
+        if (enabled) {
+            val path = Capture.start(this, "===== 跳跳持续记录（手动开启）=====\n")
+            toast(if (path.isEmpty()) "日志目录不可写" else "记录中，文件在 Android/data/$packageName/files/capture/")
+        } else {
+            Capture.stop()
+        }
+        loadApps()
+    }
+
+    override fun onCaptureInfo() {
+        showTextDialog("持续记录日志", Capture.info(this))
     }
 
     override fun onReportSettings() {

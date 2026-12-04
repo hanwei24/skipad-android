@@ -31,6 +31,8 @@ class MainAdapter(
         fun onSmartBlindChanged(enabled: Boolean)
         fun onReportChanged(enabled: Boolean)
         fun onReportSettings()
+        fun onCaptureChanged(enabled: Boolean)
+        fun onCaptureInfo()
         fun onLearnChanged(enabled: Boolean)
         fun onDiagChanged(enabled: Boolean)
         fun onThemeChanged(mode: Int)
@@ -202,6 +204,8 @@ class MainAdapter(
         bindSwitch(b.swSmartBlind, Prefs.smartBlind(ctx)) { callbacks.onSmartBlindChanged(it) }
         bindSwitch(b.swReport, Prefs.report(ctx)) { callbacks.onReportChanged(it) }
         b.btnReport.setOnClickListener { callbacks.onReportSettings() }
+        bindSwitch(b.swCapture, Prefs.capture(ctx)) { callbacks.onCaptureChanged(it) }
+        b.btnCaptureInfo.setOnClickListener { callbacks.onCaptureInfo() }
         bindSwitch(b.swLearn, Prefs.learn(ctx)) { callbacks.onLearnChanged(it) }
 
         // 主题（注意：这里不能 clearOnButtonCheckedListeners，否则会把

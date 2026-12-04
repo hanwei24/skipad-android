@@ -22,6 +22,8 @@ object DebugLog {
         if (buffer.size >= MAX) buffer.removeFirst()
         buffer.addLast("${format.format(Date())} [$tag] $message")
         Log.d("SkipAd", "[$tag] $message")
+        // 开了「持续记录」就同时落盘，进程重启也不丢
+        Capture.line(tag, message)
     }
 
     @Synchronized
