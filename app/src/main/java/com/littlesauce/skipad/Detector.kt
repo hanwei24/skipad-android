@@ -123,8 +123,9 @@ object Detector {
         screenW: Int,
         screenH: Int,
         minScore: Int = HINT_PASS,
-        targetPkg: String? = null
-    ): Candidate? = scan(root, screenW, screenH, minScore, BUDGET_MS, targetPkg).best
+        targetPkg: String? = null,
+        looseGeometry: Boolean = false
+    ): Candidate? = scan(root, screenW, screenH, minScore, BUDGET_MS, targetPkg, looseGeometry).best
 
     fun scan(
         root: AccessibilityNodeInfo,
@@ -132,12 +133,13 @@ object Detector {
         screenH: Int,
         minScore: Int = HINT_PASS,
         budgetMs: Long = BUDGET_MS,
-        targetPkg: String? = null
+        targetPkg: String? = null,
+        looseGeometry: Boolean = false
     ): ScanResult {
         if (screenW <= 0 || screenH <= 0) {
             return ScanResult(null, emptyList(), 0, 0L, false, false, "")
         }
-        val ctx = Ctx(screenW, screenH, budgetMs)
+        val ctx = Ctx(screenW, screenH, budgetMs, looseGeometry)
         ctx.targetPkg = targetPkg
         ctx.rootPkg = try {
             root.packageName?.toString()
@@ -171,7 +173,8 @@ object Detector {
     private class Ctx(
         val w: Int,
         val h: Int,
-        val budgetMs: Long
+        val budgetMs: Long,
+        val looseGeometry: Boolean
     ) {
         val strong = ArrayList<Candidate>(4)
         val hints = ArrayList<Candidate>(4)
@@ -305,14 +308,20 @@ object Detector {
         if (text.contains("跳过") || desc.contains("跳过")) ctx.hasSkipWord = true
 
         // ---------- 位置：仅用于排序与弱证据门槛 ----------
+        // looseGeometry（自动降级到第三档时启用）：平板上元素通常更靠内，
+        // 把「角落」范围整体放大，避免因屏幕比例不同而永远落在判定区外。
         val cx = r.centerX().toFloat()
         val cy = r.centerY().toFloat()
         val w = ctx.w.toFloat()
         val h = ctx.h.toFloat()
-        val nearRight = cx > w * 0.58f
-        val nearLeft = cx < w * 0.42f
-        val nearTop = cy < h * 0.30f
-        val nearBottom = cy > h * 0.70f
+        val rightLine = if (ctx.looseGeometry) 0.48f else 0.58f
+        val leftLine = if (ctx.looseGeometry) 0.36f else 0.42f
+        val topLine = if (ctx.looseGeometry) 0.42f else 0.30f
+        val bottomLine = if (ctx.looseGeometry) 0.66f else 0.70f
+        val nearRight = cx > w * rightLine
+        val nearLeft = cx < w * leftLine
+        val nearTop = cy < h * topLine
+        val nearBottom = cy > h * bottomLine
         val inCorner = (nearRight || nearLeft) && (nearTop || nearBottom)
         val smallControl = r.width() < w * 0.34f && r.height() < h * 0.12f
 
