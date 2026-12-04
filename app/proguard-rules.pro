@@ -1,0 +1,2 @@
+-keep class com.littlesauce.skipad.SkipAdService { *; }
+-keepclassmembers class * extends android.accessibilityservice.AccessibilityService { *; }

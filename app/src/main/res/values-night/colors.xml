@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#FF6E93FF</color>
+    <color name="brand_dark">#FF3D6BFF</color>
+    <color name="brand_soft">#332C4A8F</color>
+
+    <!-- 深色主题 -->
+    <color name="bg">#FF0D0F14</color>
+    <color name="card_bg">#FF181B23</color>
+    <color name="text_primary">#FFF2F4F9</color>
+    <color name="text_secondary">#FF9AA3B7</color>
+    <color name="text_tertiary">#FF6C7488</color>
+    <color name="divider">#1FFFFFFF</color>
+
+    <color name="ok">#FF34D399</color>
+    <color name="warn">#FFFBBF24</color>
+    <color name="danger">#FFF87171</color>
+</resources>

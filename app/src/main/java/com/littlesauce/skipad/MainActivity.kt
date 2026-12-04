@@ -1,0 +1,250 @@
+package com.littlesauce.skipad
+
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.littlesauce.skipad.databinding.ActivityMainBinding
+import java.text.Collator
+import java.util.Locale
+
+class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
+
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var adapter: MainAdapter
+    private lateinit var recycler: RecyclerView
+
+    private val ui = Handler(Looper.getMainLooper())
+    private val ticker = object : Runnable {
+        override fun run() {
+            adapter.setLastLog(DebugLog.latest())
+            adapter.setServiceState(SkipAdService.state(this@MainActivity))
+            ui.postDelayed(this, 1000L)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        applyTheme()
+        super.onCreate(savedInstanceState)
+
+        Prefs.initDefaults(this)
+
+        // 首次打开引导
+        if (Prefs.isFirstRun(this)) {
+            startActivity(Intent(this, OnboardingActivity::class.java))
+            finish()
+            return
+        }
+
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        recycler = binding.root
+        adapter = MainAdapter(this)
+        recycler.layoutManager = LinearLayoutManager(this)
+        recycler.adapter = adapter
+
+        ViewCompat.setOnApplyWindowInsetsListener(recycler) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom + dp(24))
+            insets
+        }
+
+        loadApps()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        adapter.setServiceState(SkipAdService.state(this))
+        ui.removeCallbacks(ticker)
+        ui.post(ticker)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        ui.removeCallbacks(ticker)
+    }
+
+    // ------------------------------------------------------------------ 回调
+
+    override fun onOpenA11y() {
+        SkipAdService.openAccessibilitySettings(this)
+        toast("在列表里找到「跳跳」并打开开关")
+    }
+
+    override fun onCloseA11y() {
+        AlertDialog.Builder(this)
+            .setTitle("关闭无障碍服务")
+            .setMessage("关闭后跳跳将停止工作。请到「无障碍 → 已下载的服务 → 跳跳」把开关关掉。\n\nAndroid 不允许应用自己关闭无障碍服务，必须由你手动操作。")
+            .setPositiveButton("前往") { _, _ -> SkipAdService.openAccessibilitySettings(this) }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    override fun onMasterChanged(enabled: Boolean) = Prefs.setEnabled(this, enabled)
+
+    override fun onGestureChanged(enabled: Boolean) = Prefs.setGesture(this, enabled)
+
+    override fun onToastChanged(enabled: Boolean) = Prefs.setToast(this, enabled)
+
+    override fun onLooseChanged(enabled: Boolean) {
+        Prefs.setLoose(this, enabled)
+        DebugLog.add("CFG", "宽松识别 = $enabled")
+    }
+
+    override fun onAggressiveChanged(enabled: Boolean) {
+        Prefs.setAggressive(this, enabled)
+        DebugLog.add("CFG", "激进兜底 = $enabled")
+    }
+
+    override fun onThemeChanged(mode: Int) {
+        if (Prefs.theme(this) == mode) return
+        Prefs.setTheme(this, mode)
+        applyTheme()
+        recreate()
+    }
+
+    override fun onScanNow() = showTextDialog("当前屏幕诊断", SkipAdService.reportNow())
+
+    override fun onShowFails() {
+        val fails = FailLog.recent(this)
+        if (fails.isEmpty()) {
+            toast("暂时没有失败记录")
+            return
+        }
+        val fmt = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+        val body = fails.joinToString("\n\n") { e ->
+            val label = runCatching {
+                val pm = packageManager
+                pm.getApplicationLabel(pm.getApplicationInfo(e.pkg, 0)).toString()
+            }.getOrDefault(e.pkg)
+            "$label\n${e.pkg}\n${fmt.format(java.util.Date(e.at))}  ·  ${e.reason}"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("最近跳不过的应用（${fails.size}）")
+            .setMessage(
+                "$body\n\n如果某个应用经常失败，可以在下面的应用列表里把它关掉，" +
+                        "或者打开「激进兜底」再试。"
+            )
+            .setPositiveButton("清除记录") { _, _ ->
+                FailLog.clear(this)
+                loadApps()
+                toast("已清除")
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    override fun onShowLogs() {
+        val logs = DebugLog.dump()
+        val text = if (logs.isEmpty()) getString(R.string.no_log_yet) else logs.joinToString("\n")
+        showTextDialog("运行日志（最近 ${logs.size} 条）", text)
+    }
+
+    override fun onSelfTest() {
+        // 纯净版（clean）不包含测试页，用反射探测，避免硬引用导致编译期依赖
+        val cls = runCatching { Class.forName("com.littlesauce.skipad.AdTestActivity") }.getOrNull()
+        if (cls == null) {
+            toast("当前是纯净版，不含自测页。请安装调试版体验")
+            return
+        }
+        if (SkipAdService.state(this) != SkipAdService.State.RUNNING) {
+            toast("先把无障碍服务打开再自测")
+            return
+        }
+        val intent = Intent(this, cls)
+        intent.putExtra("corner", "br")
+        intent.putExtra("label", "跳过 3s")
+        startActivity(intent)
+        toast("模拟广告已打开，正常的话 1 秒内自动消失")
+    }
+
+    override fun onOnboarding() {
+        startActivity(Intent(this, OnboardingActivity::class.java))
+    }
+
+    override fun onDeviceCheck() {
+        showTextDialog("设备自检", SkipAdService.deviceReport())
+    }
+
+    override fun onAppToggled(pkg: String, enabled: Boolean) {
+        Prefs.setPkgEnabled(this, pkg, enabled)
+        loadApps()
+    }
+
+    // ------------------------------------------------------------------ 工具
+
+    private fun applyTheme() {
+        AppCompatDelegate.setDefaultNightMode(
+            when (Prefs.theme(this)) {
+                Prefs.THEME_LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+                Prefs.THEME_DARK -> AppCompatDelegate.MODE_NIGHT_YES
+                else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            }
+        )
+    }
+
+    private fun showTextDialog(title: String, body: String) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(body)
+            .setPositiveButton("关闭", null)
+            .setNeutralButton("复制") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText(title, body))
+                toast("已复制")
+            }
+            .show()
+    }
+
+    private fun loadApps() {
+        Thread {
+            val pm = packageManager
+            val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val collator = Collator.getInstance(Locale.CHINA)
+
+            val list = runCatching {
+                pm.queryIntentActivities(main, 0)
+                    .mapNotNull { it.activityInfo?.applicationInfo }
+                    .distinctBy { it.packageName }
+                    .filter { it.packageName != packageName }
+                    .map {
+                        AppEntry(
+                            pkg = it.packageName,
+                            label = runCatching {
+                                pm.getApplicationLabel(it).toString()
+                            }.getOrDefault(it.packageName),
+                            icon = runCatching { it.loadIcon(pm) }.getOrNull(),
+                            protected = Prefs.isDefaultProtected(it.packageName)
+                        )
+                    }
+                    .sortedWith { a, b ->
+                        // 被保护的应用排在最前面，方便用户第一时间看到
+                        if (a.protected != b.protected) {
+                            if (a.protected) -1 else 1
+                        } else {
+                            collator.compare(a.label, b.label)
+                        }
+                    }
+            }.getOrDefault(emptyList())
+
+            runOnUiThread {
+                if (!isFinishing) adapter.submit(list)
+            }
+        }.apply { priority = Thread.MIN_PRIORITY }.start()
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+}

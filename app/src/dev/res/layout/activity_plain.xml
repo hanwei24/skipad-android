@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/plainRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FFF7F8FA">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="60dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="我的"
+            android:textSize="26sp"
+            android:textStyle="bold"
+            android:textColor="#FF11131A" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="普通应用主界面 · 四个角都有东西，但不该被点"
+            android:textSize="12sp"
+            android:textColor="#FF6B7280" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="120dp"
+            android:layout_marginTop="20dp"
+            android:background="#FFE8ECF4"
+            android:gravity="center"
+            android:text="卡片 1"
+            android:textColor="#FF11131A"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="120dp"
+            android:layout_marginTop="12dp"
+            android:background="#FFE8ECF4"
+            android:gravity="center"
+            android:text="卡片 2"
+            android:textColor="#FF11131A"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="120dp"
+            android:layout_marginTop="12dp"
+            android:background="#FFE8ECF4"
+            android:gravity="center"
+            android:text="卡片 3"
+            android:textColor="#FF11131A"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <!-- 左上角：7 天签到 -->
+    <TextView
+        android:id="@+id/tvTopLeft"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="24dp"
+        android:background="#33000000"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:text="7"
+        android:textColor="#FF11131A"
+        android:textSize="13sp"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <!-- 右上角：消息角标 -->
+    <TextView
+        android:id="@+id/tvTopRight"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginTop="24dp"
+        android:background="#33000000"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:text="5"
+        android:textColor="#FF11131A"
+        android:textSize="13sp"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <!-- 左下角：设置 -->
+    <TextView
+        android:id="@+id/tvBottomLeft"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="180dp"
+        android:background="#FFE8ECF4"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:text="设置"
+        android:textColor="#FF11131A"
+        android:textSize="14sp"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <!-- 右下角：关闭符 -->
+    <TextView
+        android:id="@+id/tvBottomRight"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="180dp"
+        android:background="#FFE8ECF4"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:text="×"
+        android:textColor="#FF11131A"
+        android:textSize="18sp"
+        android:clickable="true"
+        android:focusable="true" />
+
+</FrameLayout>

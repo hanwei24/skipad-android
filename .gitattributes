@@ -1,0 +1,10 @@
+# 统一换行符，避免 Windows 提交把整仓库变成 CRLF
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.webp binary
+*.jar binary
+*.keystore binary
+*.jks binary

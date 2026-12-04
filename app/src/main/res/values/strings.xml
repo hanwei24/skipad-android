@@ -1,0 +1,68 @@
+<resources>
+    <string name="app_name">跳跳</string>
+    <string name="service_label">跳跳·开屏跳过</string>
+    <string name="service_description">监听应用启动后的窗口变化，自动识别开屏广告上的「跳过 / Skip」按钮并模拟点击。本服务不采集、不上传任何内容。</string>
+
+    <!-- 状态 -->
+    <string name="status_running">运行中</string>
+    <string name="status_off">未开启</string>
+    <string name="status_stale">已启用但未运行</string>
+    <string name="status_stale_hint">应用更新后系统会解除无障碍绑定，设置里看着是开的但服务没跑。请把开关关掉再重新打开一次。</string>
+    <string name="open_settings_hint">开启后即可自动跳过开屏广告。Android 13 及以上侧载应用会命中「受限设置」保护，需要先点「允许受限设置」。</string>
+
+    <string name="open_a11y">去开启</string>
+    <string name="close_a11y">去关闭</string>
+
+    <!-- 主界面 -->
+    <string name="master_switch">自动跳过开屏广告</string>
+    <string name="appearance">外观</string>
+    <string name="theme_follow">跟随系统</string>
+    <string name="theme_light">白色</string>
+    <string name="theme_dark">黑色</string>
+
+    <string name="advanced">高级</string>
+    <string name="gesture_switch">支持手势点击（兜底）</string>
+    <string name="gesture_hint">部分应用不响应无障碍点击时，退回到屏幕坐标点击。</string>
+    <string name="toast_switch">跳过时提示</string>
+    <string name="toast_hint">在屏幕中下方弹出「成功跳过广告！」气泡，2 秒消失。</string>
+    <string name="loose_switch">宽松识别</string>
+    <string name="loose_hint">阈值降到 45 分，识别更多边缘形态。漏点严重时再开。</string>
+    <string name="aggressive_switch">激进兜底</string>
+    <string name="aggressive_hint">完全识别不到时，启动后盲点右上角两次。可能误触。</string>
+
+    <!-- 诊断 -->
+    <string name="diagnostics">诊断</string>
+    <string name="no_log_yet">还没有运行记录。开启服务后打开任意应用试试。</string>
+    <string name="scan_now">扫描当前屏幕</string>
+    <string name="show_logs">运行日志</string>
+    <string name="self_test">跑一次自测</string>
+    <string name="device_check">设备自检</string>
+    <string name="onboarding">首次设置向导</string>
+
+    <!-- 应用列表 -->
+    <string name="app_list_title">应用管理</string>
+    <string name="app_list_hint">关掉的应用不会被跳过。看广告换奖励的应用（如 biubiu 加速器）默认已保护。</string>
+    <string name="protected_tag">已保护</string>
+
+    <!-- 提示窗 -->
+    <string name="toast_skipped">成功跳过广告！</string>
+
+    <!-- 引导 -->
+    <string name="ob_title">欢迎使用跳跳</string>
+    <string name="ob_subtitle">三步设置，让开屏广告自动消失</string>
+    <string name="author_name">作者：HAN WEI</string>
+    <string name="security_note">本应用无毒 · 无广告 · 不联网 · 不采集、不上传任何用户信息</string>
+    <string name="security_detail">全部识别都在你手机本地完成，不请求网络权限，不读取账号、通讯录、位置、相册，也不会把任何数据传出设备。</string>
+    <string name="ob_step1_title">① 开启无障碍服务</string>
+    <string name="ob_step1_desc">这是跳跳工作的前提。它只读取当前屏幕上的控件文字来寻找「跳过」按钮，不采集、不上传任何内容。</string>
+    <string name="ob_step1_btn">去开启</string>
+    <string name="ob_step2_title">② 允许自启动</string>
+    <string name="ob_step2_desc">不然手机重启后服务不会自动恢复。不同品牌路径不同，点下面的按钮会尽量跳到对应页面。</string>
+    <string name="ob_step2_btn">去设置自启动</string>
+    <string name="ob_step3_title">③ 锁定后台</string>
+    <string name="ob_step3_desc">在最近任务列表里给「跳跳」加锁（下拉卡片或长按），防止被系统清理掉。</string>
+    <string name="ob_step3_btn">打开最近任务</string>
+    <string name="ob_done">开始使用</string>
+    <string name="ob_status_done">已完成</string>
+    <string name="ob_status_todo">待设置</string>
+</resources>
