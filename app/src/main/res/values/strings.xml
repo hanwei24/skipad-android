@@ -29,6 +29,8 @@
     <string name="loose_hint">阈值降到 45 分，识别更多边缘形态。漏点严重时再开。</string>
     <string name="aggressive_switch">激进兜底</string>
     <string name="aggressive_hint">完全识别不到时，启动后盲点右上角两次。可能误触。</string>
+    <string name="smart_blind_switch">广告容器智能盲点</string>
+    <string name="smart_blind_hint">只在识别到 splash / ad_container 这类开屏广告容器、且树里没有任何按钮时才按机型锚点轻点（迅雷这类自绘广告只能这样）。</string>
     <string name="learn_switch">按应用记忆</string>
     <string name="learn_hint">成功跳过一次就把那个按钮记下来，下次进同一个应用第一拍直接点，不用再等放宽。</string>
 

@@ -28,6 +28,7 @@ class MainAdapter(
         fun onToastChanged(enabled: Boolean)
         fun onLooseChanged(enabled: Boolean)
         fun onAggressiveChanged(enabled: Boolean)
+        fun onSmartBlindChanged(enabled: Boolean)
         fun onLearnChanged(enabled: Boolean)
         fun onDiagChanged(enabled: Boolean)
         fun onThemeChanged(mode: Int)
@@ -196,6 +197,7 @@ class MainAdapter(
         bindSwitch(b.swGesture, Prefs.gesture(ctx)) { callbacks.onGestureChanged(it) }
         bindSwitch(b.swLoose, Prefs.loose(ctx)) { callbacks.onLooseChanged(it) }
         bindSwitch(b.swAggressive, Prefs.aggressive(ctx)) { callbacks.onAggressiveChanged(it) }
+        bindSwitch(b.swSmartBlind, Prefs.smartBlind(ctx)) { callbacks.onSmartBlindChanged(it) }
         bindSwitch(b.swLearn, Prefs.learn(ctx)) { callbacks.onLearnChanged(it) }
 
         // 主题（注意：这里不能 clearOnButtonCheckedListeners，否则会把

@@ -179,6 +179,13 @@ class SkipAdService : AccessibilityService() {
     private var hitOnce = false
     /** 盲点兜底的三发是否已打出（坐标来自实测的机型配置，不是拍脑袋的百分比）。 */
     private val blindFired = BooleanArray(3)
+    /** 智能盲点的次数与下次允许时间（点完先等 1.1s 看广告有没有消失，别连着乱点）。 */
+    private var smartBlindCount = 0
+    private var smartBlindNextAt = 0L
+    /** 本轮是否见到过开屏广告容器特征。 */
+    private var sawAdContainer = false
+    /** 最近一拍是否仍有广告容器（用来判断盲点后广告有没有消失，避免继续乱点）。 */
+    private var adContainerNow = false
 
     // 一轮窗口内的统计
     private var tickCount = 0
@@ -377,6 +384,9 @@ class SkipAdService : AccessibilityService() {
             lastHitSig = null
             hitOnce = false
             blindFired.fill(false)
+            smartBlindCount = 0
+            smartBlindNextAt = 0L
+            sawAdContainer = false
             tickCount = 0
             nullRootCount = 0
             sawRoot = false
@@ -448,6 +458,7 @@ class SkipAdService : AccessibilityService() {
                 .onFailure { DebugLog.add("ERR", "tick: ${it.message}") }
 
             runCatching { maybeAggressive(started) }
+            runCatching { maybeSmartBlind(started) }
 
             val spent = SystemClock.uptimeMillis() - started
             main.postDelayed(this, maxOf(40L, SCAN_INTERVAL_MS - spent))
@@ -489,6 +500,7 @@ class SkipAdService : AccessibilityService() {
         var best: Detector.Candidate? = null
         var bestResult: Detector.ScanResult? = null
         var totalVisited = 0
+        var adContainerSeen = false
 
         val looseGeo = autoTier >= 2
         val lId = learnedRule?.idName
@@ -505,6 +517,7 @@ class SkipAdService : AccessibilityService() {
                 Detector.ScanResult(null, emptyList(), 0, 0L, false, false, "")
             }
             totalVisited += res.visited
+            if (res.adContainer) adContainerSeen = true
             if (res.top.isNotEmpty()) {
                 val curBest = bestResult?.top?.firstOrNull()?.score ?: -1
                 if (res.top[0].score > curBest) bestResult = res
@@ -529,6 +542,8 @@ class SkipAdService : AccessibilityService() {
         }
 
         if (bestResult?.adPage == true) sawAdPage = true
+        if (adContainerSeen) sawAdContainer = true
+        adContainerNow = adContainerSeen
 
         lastScanNote = buildString {
             append(if (bestResult?.adPage == true) "广告页" else "非广告页")
@@ -578,6 +593,10 @@ class SkipAdService : AccessibilityService() {
 
         val ok = clickCandidate(hit)
         if (ok) {
+            diagEvent(
+                "点击「${hit.label}」score=${hit.score} tier=${hit.tier} " +
+                        "rect=[${hit.rect.left},${hit.rect.top},${hit.rect.right},${hit.rect.bottom}]"
+            )
             hitOnce = true
             lastHitSig = sig
             lastHitAt = now
@@ -596,6 +615,7 @@ class SkipAdService : AccessibilityService() {
             if (Prefs.learn(this)) scheduleLearn(pkg, hit)
             if (Prefs.toast(this)) showSkipBubble()
         } else {
+            diagEvent("点击失败「${hit.label}」score=${hit.score}")
             FailLog.record(this, pkg, "跳过按钮点不动")
             DebugLog.add("CLICK", "点击失败（既不可无障碍点击，也没有手势权限）")
         }
@@ -639,10 +659,12 @@ class SkipAdService : AccessibilityService() {
             val pageChanged = activePkg != pkgAtClick || activeClass != classAtClick
             if (stillThere && !pageChanged) {
                 DebugLog.add("LEARN", "「$label」点击后仍在，本次不记入记忆")
+                diagEvent("复查 1.2s：按钮仍在（点击可能没生效）")
                 return@postDelayed
             }
             Learned.record(this, pkg, idName, label, relX, relY)
             learnedRule = Learned.get(this, pkg)
+            diagEvent("复查 1.2s：按钮已消失，记入记忆（累计 ${learnedRule?.hits ?: 1} 次）")
             DebugLog.add(
                 "LEARN",
                 "已记住 $pkg 的 ${learnedRule?.title() ?: label}，累计 ${learnedRule?.hits ?: 1} 次"
@@ -737,6 +759,33 @@ class SkipAdService : AccessibilityService() {
                 }
                 return
             }
+        }
+    }
+
+    /**
+     * 智能盲点：只对「确认是开屏广告容器、但整棵树里一个按钮都没有」的页面生效。
+     *
+     * 迅雷这类广告 SDK 把跳过键画在自绘层/WebView 里，无障碍读不到节点；
+     * 此时按实测机型的内容区锚点轻点，是唯一能点到的办法。命中后 hitOnce 会停手。
+     */
+    private fun maybeSmartBlind(now: Long) {
+        if (!Prefs.smartBlind(this)) return
+        if (hitOnce || !adContainerNow) return
+        if (now < smartBlindNextAt) return
+        val elapsed = now - windowStartAt
+        if (elapsed < STABLE_WINDOW_MS) return
+        if (smartBlindCount >= 3) return
+        val anchors = deviceProfile?.anchors() ?: return
+
+        val a = anchors[smartBlindCount % anchors.size]
+        smartBlindCount++
+        smartBlindNextAt = now + 1100L
+        if (gestureTap(a[0], a[1])) {
+            DebugLog.add(
+                "BLIND",
+                "广告容器无按钮，按机型锚点第${smartBlindCount}发 (${a[0].toInt()}, ${a[1].toInt()})"
+            )
+            diagEvent("盲点第${smartBlindCount}发 (${a[0].toInt()}, ${a[1].toInt()})")
         }
     }
 
@@ -867,15 +916,29 @@ class SkipAdService : AccessibilityService() {
     }
 
     private fun sampleOnce(index: Int) {
-        val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
         if (screenW == 0 || screenH == 0) refreshScreenSize()
+        val roots = collectRoots()
+        if (roots.isEmpty()) return
         val head = buildString {
             append("#").append(index)
             append("  ").append(DIAG_DELAYS.getOrNull(index - 1) ?: 0).append("ms")
-            append("  判定=").append(lastScanNote.ifEmpty { "未扫描" })
+            append("  上次判定=").append(lastScanNote.ifEmpty { "未扫描" })
+            append("  窗口数=").append(roots.size)
             append('\n')
         }
-        diagSamples.add(head + DiagDump.describe(root, screenW, screenH))
+        val sb = StringBuilder(head)
+        roots.forEachIndexed { i, root ->
+            sb.append("── 窗口 ").append(i + 1).append(" ──")
+            sb.append('\n')
+            sb.append(DiagDump.describe(root, screenW, screenH))
+        }
+        diagSamples.add(sb.toString())
+    }
+
+    /** 把关键动作（点击 / 复查结果）写进现场文件，事后能对着时间线看。 */
+    private fun diagEvent(line: String) {
+        if (diagPkg == null) return
+        diagSamples.add("!! " + line + "\n")
     }
 
     private fun flushDiag(note: String) {

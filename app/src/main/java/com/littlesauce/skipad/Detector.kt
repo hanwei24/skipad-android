@@ -63,7 +63,13 @@ object Detector {
         val adPage: Boolean,
         val adSignals: String,
         /** 本轮因为坐标落在屏幕外被丢弃的节点数（窗口动画期间常见）。 */
-        val offscreen: Int = 0
+        val offscreen: Int = 0,
+        /**
+         * 页面里有「开屏广告容器」特征（id 含 splash / ad_container 且盖住大半屏）。
+         * 这类广告的跳过按钮常常是自绘或 WebView 层，无障碍树里一个节点都没有，
+         * 只能靠机型锚点盲点。
+         */
+        val adContainer: Boolean = false
     ) {
         fun summary(): String {
             val sb = StringBuilder()
@@ -230,7 +236,8 @@ object Detector {
             timedOut = ctx.timedOut,
             adPage = adPage,
             adSignals = ctx.adSignals(),
-            offscreen = ctx.offscreen
+            offscreen = ctx.offscreen,
+            adContainer = ctx.adContainer
         )
     }
 
@@ -269,6 +276,7 @@ object Detector {
         var learnedId: String? = null
         var learnedLabel: String? = null
         var offscreen = 0
+        var adContainer = false
 
         fun fromTargetWindow(): Boolean =
             targetPkg == null || rootPkg == null || rootPkg == targetPkg
@@ -380,6 +388,15 @@ object Detector {
 
         val area = r.width().toLong() * r.height().toLong()
         val screenArea = ctx.w.toLong() * ctx.h.toLong()
+
+        // 开屏广告容器特征：这类容器里的跳过键常常压根不在无障碍树里（迅雷的
+        // hermes2_ad_container / splash_ad_container 就是这样），只能落点到机型锚点。
+        if (id.contains("splash") || id.contains("ad_container") ||
+            id.contains("adcontainer") || id.contains("ad_splash")
+        ) {
+            if (area > screenArea * 0.30) ctx.adContainer = true
+        }
+
         if (area > screenArea * 0.40) return          // 整屏容器
 
         // ---------- 页面特征 ----------

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 调试版专用：模拟「自绘开屏广告容器」，服务靠这个 id 认出广告页 -->
+    <item name="splash_ad_container" type="id" />
+</resources>

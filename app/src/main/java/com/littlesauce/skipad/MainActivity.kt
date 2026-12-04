@@ -126,6 +126,11 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         DebugLog.add("CFG", "激进兜底 = $enabled")
     }
 
+    override fun onSmartBlindChanged(enabled: Boolean) {
+        Prefs.setSmartBlind(this, enabled)
+        DebugLog.add("CFG", "广告容器智能盲点 = $enabled")
+    }
+
     override fun onLearnChanged(enabled: Boolean) {
         Prefs.setLearn(this, enabled)
         DebugLog.add("CFG", "按应用记忆 = $enabled")
