@@ -122,10 +122,6 @@ object Learned {
         save(c, trimmed)
     }
 
-    fun clearPkg(c: Context, pkg: String) {
-        save(c, all(c).filter { it.pkg != pkg })
-    }
-
     fun clear(c: Context) = sp(c).edit().remove(KEY).apply()
 
     // ------------------------------------------------------------------ 序列化

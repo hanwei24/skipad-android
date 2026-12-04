@@ -7,7 +7,15 @@
 
     <!-- 浅色主题 -->
     <color name="bg">#FFF4F6FA</color>
+    <color name="bg_top">#FFF8FAFE</color>
+    <color name="bg_bottom">#FFEBF0F9</color>
     <color name="card_bg">#FFFFFFFF</color>
+    <color name="card_border">#12000000</color>
+    <color name="chip_bg">#0F3D6BFF</color>
+    <color name="icon_tile_bg">#F2F5FB</color>
+    <color name="timeline_line">#1A1B2330</color>
+    <color name="block_bg">#0A000000</color>
+
     <color name="text_primary">#FF11131A</color>
     <color name="text_secondary">#FF69718A</color>
     <color name="text_tertiary">#FF9AA1B4</color>
@@ -16,4 +24,15 @@
     <color name="ok">#FF12A150</color>
     <color name="warn">#FFE08600</color>
     <color name="danger">#FFDC2626</color>
+
+    <!-- 主视觉渐变 -->
+    <color name="hero_start">#FF3D6BFF</color>
+    <color name="hero_end">#FF7B61FF</color>
+    <color name="on_hero">#FFFFFFFF</color>
+    <color name="on_hero_soft">#CCFFFFFF</color>
+
+    <!-- 弹窗 -->
+    <color name="dialog_bg">#FFFFFFFF</color>
+    <color name="badge_current">#1A12A150</color>
 </resources>
+

@@ -147,7 +147,6 @@ object DeviceProfile {
         "22081212C" to Known("Xiaomi 12S Ultra", 132, 0, 2)
     )
 
-    fun knownName(model: String): String? = KNOWN[model]?.name
 
     /** 实测本机配置。任何一项读不到都退回资源/机型表，并在 `measured=false` 里标出来。 */
     fun detect(c: Context): Profile {

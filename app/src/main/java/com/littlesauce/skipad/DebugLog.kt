@@ -32,8 +32,4 @@ object DebugLog {
     @Synchronized
     fun latest(): String = buffer.lastOrNull() ?: "（暂无记录）"
 
-    @Synchronized
-    fun clear() {
-        buffer.clear()
-    }
 }

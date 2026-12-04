@@ -6,8 +6,8 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:background="@drawable/bg_skip_toast"
-    android:paddingStart="13dp"
-    android:paddingEnd="15dp"
+    android:paddingStart="14dp"
+    android:paddingEnd="16dp"
     android:paddingTop="8dp"
     android:paddingBottom="8dp">
 
@@ -23,9 +23,10 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="6dp"
         android:text="@string/toast_skipped"
-        android:textSize="12sp"
+        android:textSize="12.5sp"
         android:textStyle="bold"
         android:textColor="#FFF4F7FF"
         android:maxLines="1" />
 
 </LinearLayout>
+

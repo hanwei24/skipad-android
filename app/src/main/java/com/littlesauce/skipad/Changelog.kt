@@ -1,4 +1,4 @@
-﻿package com.littlesauce.skipad
+package com.littlesauce.skipad
 
 import android.content.Context
 
@@ -18,6 +18,16 @@ object Changelog {
 
     /** 从新到旧。 */
     val entries: List<Entry> = listOf(
+        Entry(
+            "1.17.0", "2026-12-05",
+            listOf(
+                "全新视觉：渐变主视觉卡 + 24dp 圆角 + 细描边，整体更圆润统一",
+                "版本号居中显示，点开是渐变头的「更新记录」时间轴（当前版本绿色高亮）",
+                "应用列表改成圆角卡片行，图标放进圆角底板",
+                "跳过气泡、引导页同步统一圆角与配色",
+                "清理未使用的接口（setMinScore / setWindowMs / clearPkg / lastFor 等）"
+            )
+        ),
         Entry(
             "1.16.0", "2026-12-05",
             listOf(

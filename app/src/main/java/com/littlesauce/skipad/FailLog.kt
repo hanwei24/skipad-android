@@ -41,5 +41,4 @@ object FailLog {
 
     fun clear(c: Context) = sp(c).edit().remove(KEY).apply()
 
-    fun lastFor(c: Context, pkg: String): Entry? = recent(c).firstOrNull { it.pkg == pkg }
 }

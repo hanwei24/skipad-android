@@ -71,11 +71,9 @@ object Prefs {
 
     /** 应用切到前台后，持续扫描的时长（毫秒）。 */
     fun windowMs(c: Context): Long = sp(c).getLong(K_WINDOW_MS, 10_000L)
-    fun setWindowMs(c: Context, v: Long) = sp(c).edit().putLong(K_WINDOW_MS, v).apply()
 
     /** 判定为「跳过按钮」的最低置信分（0-100）。 */
     fun minScore(c: Context): Int = sp(c).getInt(K_MIN_SCORE, 55)
-    fun setMinScore(c: Context, v: Int) = sp(c).edit().putInt(K_MIN_SCORE, v).apply()
 
     /** 宽松识别：阈值小幅下探到 45。 */
     fun loose(c: Context): Boolean = sp(c).getBoolean(K_LOOSE, false)

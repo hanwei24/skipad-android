@@ -153,54 +153,54 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         showTextDialog("持续记录日志", Capture.info(this))
     }
 
-    /** 版本号点开的更新记录：分组、加粗、留白，长文也能读。 */
+    /** 版本号点开的更新记录：渐变头 + 时间轴卡片。 */
     override fun onShowChangelog() {
-        val dp = resources.displayMetrics.density
-        fun px(v: Int) = (v * dp).toInt()
+        val view = layoutInflater.inflate(R.layout.dialog_changelog, null)
+        val dialog = AlertDialog.Builder(this).setView(view).create()
 
-        val box = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            setPadding(px(22), px(16), px(22), px(6))
-        }
+        view.findViewById<android.widget.TextView>(R.id.tvChangelogCurrent).text =
+            "当前版本 v${Changelog.currentVersion(this)}"
 
+        val list = view.findViewById<android.widget.LinearLayout>(R.id.llChangelog)
         val now = Changelog.current(this)
-        box.addView(android.widget.TextView(this).apply {
-            text = "当前版本 v${Changelog.currentVersion(this@MainActivity)}"
-            textSize = 12f
-            setTextColor(getColor(R.color.text_secondary))
-            setPadding(0, 0, 0, px(10))
-        })
 
-        Changelog.entries.forEach { entry ->
+        Changelog.entries.forEachIndexed { index, entry ->
+            val item = layoutInflater.inflate(R.layout.item_changelog, list, false)
             val isCurrent = entry.version == now.version
-            box.addView(android.widget.TextView(this).apply {
-                text = buildString {
-                    append("v").append(entry.version)
-                    if (isCurrent) append("   当前版本")
-                    append("      ").append(entry.date)
-                }
-                textSize = 14f
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setTextColor(getColor(if (isCurrent) R.color.ok else R.color.text_primary))
-                setPadding(0, px(14), 0, px(6))
-            })
-            entry.highlights.forEach { line ->
-                box.addView(android.widget.TextView(this).apply {
-                    text = "·  $line"
-                    textSize = 12.5f
-                    setTextColor(getColor(R.color.text_secondary))
-                    setLineSpacing(px(3).toFloat(), 1f)
-                })
+
+            item.findViewById<android.widget.TextView>(R.id.tvVersion).apply {
+                text = "v${entry.version}"
+                if (isCurrent) setTextColor(getColor(R.color.ok))
             }
+            item.findViewById<android.widget.TextView>(R.id.tvDate).text = entry.date
+            item.findViewById<android.widget.TextView>(R.id.tvBadge).visibility =
+                if (isCurrent) android.view.View.VISIBLE else android.view.View.GONE
+            item.findViewById<android.widget.TextView>(R.id.tvItems).text =
+                entry.highlights.joinToString("\n") { "·  $it" }
+
+            if (index == Changelog.entries.lastIndex) {
+                item.findViewById<android.view.View>(R.id.vLine).visibility = android.view.View.INVISIBLE
+            }
+            list.addView(item)
         }
 
-        val scroll = android.widget.ScrollView(this).apply { addView(box) }
+        view.findViewById<android.view.View>(R.id.btnChangelogClose)
+            .setOnClickListener { dialog.dismiss() }
 
-        AlertDialog.Builder(this)
-            .setTitle("更新记录")
-            .setView(scroll)
-            .setPositiveButton("知道了", null)
-            .show()
+        dialog.setOnShowListener {
+            val metrics = resources.displayMetrics
+            dialog.window?.setLayout(
+                (metrics.widthPixels * 0.92f).toInt(),
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            dialog.window?.setBackgroundDrawable(
+                android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
+            )
+            // 列表最多占屏幕 55%，超出内部滚动
+            view.findViewById<android.widget.ScrollView>(R.id.svChangelog).layoutParams.height =
+                (metrics.heightPixels * 0.55f).toInt()
+        }
+        dialog.show()
     }
 
     override fun onLearnChanged(enabled: Boolean) {

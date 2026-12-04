@@ -1,6 +1,8 @@
-﻿<resources>
+<resources>
     <string name="app_name">跳跳</string>
     <string name="service_label">跳跳·开屏跳过</string>
+    <string name="app_tagline">开屏广告自动跳过 · 本地离线 · 无广告无弹窗</string>
+    <string name="master_switch_desc">识别到跳过按钮立即点击</string>
     <string name="service_description">监听应用启动后的窗口变化，自动识别开屏广告上的「跳过 / Skip」按钮并模拟点击。本服务不采集、不上传任何内容。</string>
 
     <!-- 状态 -->
@@ -64,7 +66,10 @@
     <string name="ob_title">欢迎使用跳跳</string>
     <string name="ob_subtitle">三步设置，让开屏广告自动消失</string>
     <string name="author_name">作者：HAN WEI</string>
-    <string name="version_hint">点左侧版本号看更新记录</string>
+    <string name="version_hint">点上面的版本号查看更新记录</string>
+    <string name="changelog_title">更新记录</string>
+    <string name="changelog_current">当前</string>
+    <string name="changelog_close">知道了</string>
     <string name="security_note">本应用无毒 · 无广告 · 不联网 · 不采集、不上传任何用户信息</string>
     <string name="security_detail">全部识别都在你手机本地完成，不请求网络权限，不读取账号、通讯录、位置、相册，也不会把任何数据传出设备。</string>
 
@@ -84,4 +89,6 @@
     <string name="ob_status_done">已完成</string>
     <string name="ob_status_todo">待设置</string>
 </resources>
+
+
 
