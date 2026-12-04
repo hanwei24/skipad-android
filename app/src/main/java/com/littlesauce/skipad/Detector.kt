@@ -176,9 +176,12 @@ object Detector {
         targetPkg: String? = null,
         looseGeometry: Boolean = false,
         learnedId: String? = null,
-        learnedLabel: String? = null
+        learnedLabel: String? = null,
+        topInset: Int = 0,
+        bottomInset: Int = 0
     ): Candidate? = scan(
-        root, screenW, screenH, minScore, BUDGET_MS, targetPkg, looseGeometry, learnedId, learnedLabel
+        root, screenW, screenH, minScore, BUDGET_MS, targetPkg, looseGeometry,
+        learnedId, learnedLabel, topInset, bottomInset
     ).best
 
     fun scan(
@@ -190,13 +193,17 @@ object Detector {
         targetPkg: String? = null,
         looseGeometry: Boolean = false,
         learnedId: String? = null,
-        learnedLabel: String? = null
+        learnedLabel: String? = null,
+        topInset: Int = 0,
+        bottomInset: Int = 0
     ): ScanResult {
         if (screenW <= 0 || screenH <= 0) {
             return ScanResult(null, emptyList(), 0, 0L, false, false, "")
         }
         val ctx = Ctx(screenW, screenH, budgetMs, looseGeometry)
         ctx.targetPkg = targetPkg
+        ctx.topInset = topInset.coerceIn(0, screenH - 1)
+        ctx.bottomInset = bottomInset.coerceIn(0, screenH - 1 - ctx.topInset)
         ctx.learnedId = learnedId?.lowercase(Locale.ROOT)
         ctx.learnedLabel = learnedLabel
         ctx.rootPkg = try {
@@ -235,6 +242,10 @@ object Detector {
         val budgetMs: Long,
         val looseGeometry: Boolean
     ) {
+        /** 状态栏（含挖孔）与导航栏高度：角落判定只在应用内容区里算。 */
+        var topInset = 0
+        var bottomInset = 0
+
         val strong = ArrayList<Candidate>(4)
         val hints = ArrayList<Candidate>(4)
         val weak = ArrayList<Candidate>(4)
@@ -392,20 +403,25 @@ object Detector {
         // ---------- 位置：仅用于排序与弱证据门槛 ----------
         // looseGeometry（自动降级到第三档时启用）：平板上元素通常更靠内，
         // 把「角落」范围整体放大，避免因屏幕比例不同而永远落在判定区外。
+        // v1.11.0：上下边界改成「应用内容区」，把状态栏/挖孔和导航栏剔出去，
+        // 否则 168px 的挖孔会让顶部判断多吃掉一整块区域。
         val cx = r.centerX().toFloat()
         val cy = r.centerY().toFloat()
         val w = ctx.w.toFloat()
         val h = ctx.h.toFloat()
+        val contentTop = ctx.topInset.toFloat()
+        val contentBottom = (ctx.h - ctx.bottomInset).toFloat()
+        val usableH = (contentBottom - contentTop).coerceAtLeast(1f)
         val rightLine = if (ctx.looseGeometry) 0.48f else 0.58f
         val leftLine = if (ctx.looseGeometry) 0.36f else 0.42f
         val topLine = if (ctx.looseGeometry) 0.42f else 0.30f
         val bottomLine = if (ctx.looseGeometry) 0.66f else 0.70f
         val nearRight = cx > w * rightLine
         val nearLeft = cx < w * leftLine
-        val nearTop = cy < h * topLine
-        val nearBottom = cy > h * bottomLine
+        val nearTop = cy < contentTop + usableH * topLine
+        val nearBottom = cy > contentTop + usableH * bottomLine
         val inCorner = (nearRight || nearLeft) && (nearTop || nearBottom)
-        val smallControl = r.width() < w * 0.34f && r.height() < h * 0.12f
+        val smallControl = r.width() < w * 0.34f && r.height() < usableH * 0.12f
 
         val label = when {
             text.isNotEmpty() -> text

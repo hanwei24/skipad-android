@@ -51,10 +51,14 @@ class SkipAdService : AccessibilityService() {
         private const val SCAN_INTERVAL_MS = 110L
         /** 窗口切换后第一拍扫描的延迟：避开系统入场动画（动画期间节点坐标不可靠）。 */
         private const val FIRST_TICK_DELAY_MS = 150L
+        /** 窗口进入后多久算「动画结束、bounds 可信」。 */
+        private const val STABLE_WINDOW_MS = 450L
         private const val CLICK_COOLDOWN_MS = 1200L
         private const val SAME_TARGET_GUARD_MS = 3000L
         /** 点完之后多久回头确认「按钮真的没了」，确认过了才写进记忆。 */
         private const val LEARN_VERIFY_MS = 1200L
+        /** 现场录制的采样时间点（毫秒）。广告一般 1~3 秒内出现，所以前密后疏。 */
+        private val DIAG_DELAYS = longArrayOf(250, 600, 1000, 1500, 2200, 3000, 4200)
 
         /** 永远不处理的目标：桌面、负一屏、系统安装器、浏览器。 */
         private val IGNORED_PKGS = setOf(
@@ -129,6 +133,23 @@ class SkipAdService : AccessibilityService() {
             return runCatching { svc.buildSelfCheck() }
                 .getOrElse { "自检失败: ${it.message}" }
         }
+
+        /**
+         * 供调试版「手势自测」调用：往屏幕中心派发一次坐标点击。
+         * 返回值只是派发结果，是否真的落到应用上要看探针页有没有收到触摸。
+         */
+        fun probeGestureTap(): String {
+            val svc = instance ?: return "无障碍服务未运行，无法派发点击"
+            if (svc.screenW <= 0 || svc.screenH <= 0) svc.refreshScreenSize()
+            val x = svc.screenW / 2f
+            val y = svc.screenH / 2f
+            val ok = svc.gestureTap(x, y)
+            return if (ok) {
+                "已派发点击 (${x.toInt()}, ${y.toInt()})"
+            } else {
+                "dispatchGesture 直接返回 false，本机不支持坐标点击"
+            }
+        }
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -156,8 +177,8 @@ class SkipAdService : AccessibilityService() {
     private var sawAdPage = false
 
     private var hitOnce = false
-    private var blindFired1 = false
-    private var blindFired2 = false
+    /** 盲点兜底的三发是否已打出（坐标来自实测的机型配置，不是拍脑袋的百分比）。 */
+    private val blindFired = BooleanArray(3)
 
     // 一轮窗口内的统计
     private var tickCount = 0
@@ -176,16 +197,21 @@ class SkipAdService : AccessibilityService() {
     private var learnToken = 0
 
     // 识别现场录制（排查用）
-    private val diagSamples = ArrayList<String>(12)
+    private val diagSamples = ArrayList<String>(8)
     private var diagPkg: String? = null
-    private var diagTick = 0
-    private var diagHitNote = ""
+    private var diagClass: String? = null
+    private var diagToken = 0
+    /** 最近一次扫描的判定摘要，写进现场文件当上下文。 */
+    private var lastScanNote = ""
 
     /** 系统把我们的手势取消了（能力位缺失 / ROM 限制）→ 之后不再浪费动作。 */
     private var gestureBroken = false
 
     private var screenW = 0
     private var screenH = 0
+
+    /** 首次使用时实测的本机显示配置（机型 / 状态栏 / 挖孔 / 导航方式）。 */
+    private var deviceProfile: DeviceProfile.Profile? = null
 
     // 中下方气泡提示
     private var bubbleView: View? = null
@@ -206,6 +232,16 @@ class SkipAdService : AccessibilityService() {
         launchers = resolveLaunchers()
         refreshScreenSize()
         Prefs.initDefaults(this)
+        deviceProfile = DeviceProfile.ensure(this)
+        deviceProfile?.let {
+            DebugLog.add(
+                "DEV",
+                "${it.displayName()} ${it.screenW}x${it.screenH} ${it.densityDpi}dpi " +
+                        "状态栏${it.topInset} 导航${it.bottomInset} ${it.navText} " +
+                        "内容区${it.contentRect().height()} " +
+                        "锚点y=${it.anchors().joinToString(",") { a -> "${(a[1] / it.screenH * 100).toInt()}%" }}"
+            )
+        }
 
         // 连接后自动跑一次轻量自检并留痕，方便换机 / 换分辨率后排查
         runCatching {
@@ -252,7 +288,8 @@ class SkipAdService : AccessibilityService() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         refreshScreenSize()
-        DebugLog.add("CFG", "屏幕变化 -> ${screenW}x$screenH，重新校准")
+        deviceProfile = DeviceProfile.ensure(this)
+        DebugLog.add("CFG", "屏幕变化 -> ${screenW}x$screenH，重新实测系统栏并校准")
     }
 
     // ------------------------------------------------------------------ 事件入口
@@ -295,9 +332,15 @@ class SkipAdService : AccessibilityService() {
             return
         }
 
+        val cls = event.className?.toString()
+
         // 自己界面不处理，但自测靶子页面例外
-        val isSelfTest = event.className?.toString()?.contains("AdTestActivity") == true
+        val isSelfTest = cls?.contains("AdTestActivity") == true
         if (pkg == packageName && !isSelfTest) {
+            // 正在扫自己的靶子页时，HyperOS 会再抛一个 FrameLayout 窗口事件；
+            // 这时候不能 stopScan，否则靶子页的扫描会被自己打断。
+            if (activePkg == packageName) return
+            flushDiag("切到跳跳自身")
             stopScan()
             // 清掉窗口缓存，否则「回到刚才那个应用同一个页面」会被当成没换窗口而不重扫
             activePkg = null
@@ -305,9 +348,12 @@ class SkipAdService : AccessibilityService() {
             deadline = 0L
             return
         }
+
+        // 现场录制和扫描解耦：浏览器、黑名单应用也录，方便排查「为什么这个应用跳不过」
+        maybeStartDiag(pkg, cls)
+
         if (pkg in IGNORED_PKGS || pkg in launchers) {
             if (activePkg != null) DebugLog.add("EVT", "离开应用到 $pkg")
-            flushDiag("离开应用到 $pkg")
             stopScan()
             activePkg = null
             return
@@ -318,13 +364,11 @@ class SkipAdService : AccessibilityService() {
             return
         }
 
-        val cls = event.className?.toString()
         val windowChanged = pkg != activePkg || (cls != null && cls != activeClass)
 
         if (windowChanged) {
             // 新的应用或同一应用里换了一个页面 → 重新开一轮扫描窗口。
             // 只按包名判断会漏掉「应用内二次跳转看到的插屏/开屏广告」。
-            flushDiag("切换到 $pkg")
             activePkg = pkg
             activeClass = cls
             val windowMs = Prefs.windowMs(this)
@@ -332,8 +376,7 @@ class SkipAdService : AccessibilityService() {
             deadline = windowStartAt + windowMs
             lastHitSig = null
             hitOnce = false
-            blindFired1 = false
-            blindFired2 = false
+            blindFired.fill(false)
             tickCount = 0
             nullRootCount = 0
             sawRoot = false
@@ -348,7 +391,6 @@ class SkipAdService : AccessibilityService() {
             scanning = false
             refreshScreenSize()
             learnedRule = if (Prefs.learn(this)) Learned.get(this, pkg) else null
-            startDiag(pkg)
             startScanLoop(FIRST_TICK_DELAY_MS)
             learnedRule?.let {
                 DebugLog.add("LEARN", "$pkg 有记忆规则 ${it.title()}，累计 ${it.hits} 次")
@@ -451,10 +493,13 @@ class SkipAdService : AccessibilityService() {
         val looseGeo = autoTier >= 2
         val lId = learnedRule?.idName
         val lLabel = learnedRule?.label
+        val topInset = deviceProfile?.topInset ?: 0
+        val bottomInset = deviceProfile?.bottomInset ?: 0
         for (root in roots) {
             val res = runCatching {
                 Detector.scan(
-                    root, screenW, screenH, minScore, 90L, pkg, looseGeo, lId, lLabel
+                    root, screenW, screenH, minScore, 90L, pkg, looseGeo, lId, lLabel,
+                    topInset, bottomInset
                 )
             }.getOrElse {
                 Detector.ScanResult(null, emptyList(), 0, 0L, false, false, "")
@@ -485,7 +530,17 @@ class SkipAdService : AccessibilityService() {
 
         if (bestResult?.adPage == true) sawAdPage = true
 
-        captureDiag(roots, bestResult)
+        lastScanNote = buildString {
+            append(if (bestResult?.adPage == true) "广告页" else "非广告页")
+            append(" 阈值=").append(minScore)
+            append(" 候选=").append(bestResult?.top?.size ?: 0)
+            append(" 越界=").append(bestResult?.offscreen ?: 0)
+            best?.let { b ->
+                append(" 最佳=").append(b.tier).append(' ').append(b.score)
+                append("「").append(b.label).append("」")
+                if (b.idName.isNotEmpty()) append(" id=").append(b.idName)
+            }
+        }
 
         if (bestResult != null || tickCount == 10) {
             snapshotPkg = pkg
@@ -512,12 +567,17 @@ class SkipAdService : AccessibilityService() {
 
         val hit = best ?: return
 
+        // 窗口入场动画期间节点 bounds 会整体缩放（实测 1440 宽报成 753~776），
+        // 语义点击不受影响，但坐标兜底会点到空气。非可点击控件先等窗口稳定再点。
+        if (now - windowStartAt < STABLE_WINDOW_MS && !canClickNode(hit.node)) {
+            return
+        }
+
         val sig = "$pkg|${hit.rect.left},${hit.rect.top},${hit.rect.right},${hit.rect.bottom}|${hit.label}"
         if (sig == lastHitSig && now - lastHitAt < SAME_TARGET_GUARD_MS) return
 
         val ok = clickCandidate(hit)
         if (ok) {
-            if (diagPkg == pkg) diagHitNote = "命中「${hit.label}」score=${hit.score}"
             hitOnce = true
             lastHitSig = sig
             lastHitAt = now
@@ -653,32 +713,46 @@ class SkipAdService : AccessibilityService() {
         }
     }
 
-    /** 激进兜底：识别不到时，在窗口内两个时间点盲点右上角。 */
+    /**
+     * 激进兜底：识别不到时按实测配置算出的锚点盲点。
+     *
+     * 落点不再写死「屏幕 90%/6.2%」，而是取本机实测的内容区（已扣掉状态栏/挖孔和导航栏），
+     * 第一发在「挖孔下方一点点」的右上角，第二发再往下让一个按钮，第三发在右下角。
+     */
     private fun maybeAggressive(now: Long) {
         if (!Prefs.aggressive(this) || hitOnce) return
         val elapsed = now - windowStartAt
-        when {
-            elapsed >= 1500 && !blindFired1 -> {
-                blindFired1 = true
-                val x = screenW * 0.90f
-                val y = screenH * 0.062f
-                if (gestureTap(x, y)) {
-                    DebugLog.add("BLIND", "盲点右上角 ($x, $y)")
+        val schedule = longArrayOf(1500L, 2600L, 3800L)
+        val anchors = deviceProfile?.anchors() ?: return
+        for (i in schedule.indices) {
+            if (elapsed >= schedule[i] && !blindFired[i]) {
+                blindFired[i] = true
+                val a = anchors[i % anchors.size]
+                if (gestureTap(a[0], a[1])) {
+                    DebugLog.add(
+                        "BLIND",
+                        "盲点第${i + 1}发 (${a[0].toInt()}, ${a[1].toInt()})" +
+                                (deviceProfile?.let { " · ${it.displayName()} 内容区" } ?: "")
+                    )
                 }
-            }
-
-            elapsed >= 2600 && !blindFired2 -> {
-                blindFired2 = true
-                val x = screenW * 0.88f
-                val y = screenH * 0.105f
-                if (gestureTap(x, y)) {
-                    DebugLog.add("BLIND", "盲点第二发 ($x, $y)")
-                }
+                return
             }
         }
     }
 
     // ------------------------------------------------------------------ 点击
+
+    /** 节点自身或 6 层以内的祖先里有没有可点的：有就走 performAction，没有就只能坐标兜底。 */
+    private fun canClickNode(node: AccessibilityNodeInfo?): Boolean {
+        var cur = node
+        var depth = 0
+        while (cur != null && depth <= 6) {
+            if (runCatching { cur!!.isClickable && cur!!.isEnabled }.getOrDefault(false)) return true
+            cur = runCatching { cur!!.parent }.getOrNull()
+            depth++
+        }
+        return false
+    }
 
     private fun clickCandidate(hit: Detector.Candidate): Boolean {
         // 上一次无障碍点击没生效 → 这次直接走坐标手势
@@ -765,32 +839,40 @@ class SkipAdService : AccessibilityService() {
 
     // ------------------------------------------------------------------ 识别现场录制
 
-    private fun startDiag(pkg: String) {
+    /**
+     * 手动复现时用：只要前台换到别的应用（含浏览器 / 黑名单应用），就定时采几帧。
+     *
+     * 和扫描循环解耦的原因：adb 冷启动常常压根没有广告，真正有广告的是用户手点的那一刻；
+     * 而且广告页可能只存在 1~2 秒，扫描循环未必来得及。这里固定按时间点采样，
+     * 不看扫描状态。
+     */
+    private fun maybeStartDiag(pkg: String, cls: String?) {
+        if (pkg == packageName) return
+        if (pkg in launchers) return
+        if (!Prefs.diag(this)) return
+        if (pkg == diagPkg && cls == diagClass) return
+
+        flushDiag("切换到 $pkg")
+        diagPkg = pkg
+        diagClass = cls
         diagSamples.clear()
-        diagTick = 0
-        diagHitNote = ""
-        diagPkg = if (Prefs.diag(this) && pkg != packageName) pkg else null
+        val token = ++diagToken
+        DIAG_DELAYS.forEachIndexed { i, d ->
+            main.postDelayed({
+                if (token != diagToken) return@postDelayed
+                sampleOnce(i + 1)
+                if (i == DIAG_DELAYS.size - 1) flushDiag("采样结束")
+            }, d)
+        }
     }
 
-    /** 每个窗口只留 12 帧，够看清「广告页 → 主界面」的变化，又不至于写爆存储。 */
-    private fun captureDiag(roots: List<AccessibilityNodeInfo>, result: Detector.ScanResult?) {
-        val pkg = diagPkg ?: return
-        if (diagSamples.size >= 12) return
-        if (diagTick % 3 != 0) {
-            diagTick++
-            return
-        }
-        diagTick++
-        val root = roots.firstOrNull() ?: return
+    private fun sampleOnce(index: Int) {
+        val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
+        if (screenW == 0 || screenH == 0) refreshScreenSize()
         val head = buildString {
-            append("#").append(diagSamples.size + 1)
-            append(" tick=").append(tickCount)
-            append(" 阈值=").append(Prefs.effectiveMinScore(this@SkipAdService))
-            if (result != null) {
-                append(" 判定=").append(if (result.adPage) "广告页" else "非广告页")
-                append(" 候选=").append(result.top.size)
-                append(" 越好界=").append(result.offscreen)
-            }
+            append("#").append(index)
+            append("  ").append(DIAG_DELAYS.getOrNull(index - 1) ?: 0).append("ms")
+            append("  判定=").append(lastScanNote.ifEmpty { "未扫描" })
             append('\n')
         }
         diagSamples.add(head + DiagDump.describe(root, screenW, screenH))
@@ -799,12 +881,12 @@ class SkipAdService : AccessibilityService() {
     private fun flushDiag(note: String) {
         val pkg = diagPkg ?: return
         diagPkg = null
+        diagClass = null
+        diagToken++          // 取消还没跑完的采样任务
         if (diagSamples.isEmpty()) return
-        val name = DiagDump.save(this, pkg, diagSamples, "${note}｜$diagHitNote")
+        val name = DiagDump.save(this, pkg, diagSamples, note)
         diagSamples.clear()
-        if (name != null) {
-            DebugLog.add("DIAG", "现场已保存 $name")
-        }
+        if (name != null) DebugLog.add("DIAG", "现场已保存 $name")
     }
 
     // ------------------------------------------------------------------ 诊断报告
@@ -856,6 +938,10 @@ class SkipAdService : AccessibilityService() {
 
         val sb = StringBuilder()
         val problems = ArrayList<String>()
+
+        deviceProfile?.let {
+            sb.append(it.summary()).append("\n\n")
+        }
 
         sb.append("系统    Android ").append(Build.VERSION.RELEASE)
             .append("（API ").append(Build.VERSION.SDK_INT).append("）\n")

@@ -12,6 +12,56 @@ Android 15（API 35）优先、向下兼容到 Android 8.0 的开屏广告快速
 
 ## 更新记录
 
+### v1.11.0（首启实测机型配置 + 点击位置由内容区推导）
+
+**1. 首启实测本机配置，不再按屏幕百分比瞎猜**
+
+之前「角落判定」和「盲点坐标」都是拿屏幕宽高的固定百分比算的，等于假设所有机器的
+状态栏、挖孔、导航栏一样高。实测这台 Xiaomi 14 Pro：1440×3200、560dpi、
+**状态栏/挖孔 168px**、手势导航条 70px——顶部少算 168px，盲点的 y 就会偏出按钮。
+
+`DeviceProfile.kt` 首次使用（服务连接时 + 引导页自检时）实测并落盘：
+
+| 项 | 来源 |
+|---|---|
+| 机型 / 品牌 / 代号 | `Build.MODEL` / `BRAND` / `DEVICE` |
+| 系统版本 / ROM | `Build.VERSION` + `ro.mi.os.version.name`（反射读取） |
+| 显示尺寸 | `WindowManager.maximumWindowMetrics.bounds` |
+| 状态栏 / 挖孔 | `WindowInsets.Type.statusBars() \| displayCutout()` 实测 |
+| 导航栏 | `WindowInsets.Type.navigationBars()` 实测 |
+| 导航方式 | `Settings.Secure.navigation_mode`（0 三键 / 1 双键 / 2 手势） |
+
+机型表（`KNOWN`）只用于标注和读不到 insets 时的兜底，**判定永远优先用实测值**。
+引导页的自检卡片现在会多两行：`识别机型 Xiaomi 14 Pro（23116PN5BC）· API 37`、
+`实测系统栏 状态栏/挖孔 168px · 导航 70px · 手势导航`。
+
+**2. 点击位置改成「内容区」推导**
+
+- 角落判定只在应用内容区里算（扣掉状态栏/挖孔与导航栏），不再拿整屏硬套；
+- 激进兜底的三发落点由实测内容区生成：
+  第一发 = 状态栏下方 3%（≈256px）右侧 90%，
+  第二发 = 下方 7.5% 右侧 93%，
+  第三发 = 右下角（信息流广告常见位置）；
+- 日志会打出实际落点，例如 `[BLIND] 盲点第1发 (1296, 268) · Xiaomi 14 Pro 内容区`。
+
+**3. 稳定窗口守卫：动画期间不点坐标**
+
+窗口入场动画期间节点 bounds 会整体缩放（实测 1440 宽报成 753~776）。语义点击
+（performAction）不受影响，但坐标兜底会点到空气。现在：候选按钮没有可点祖先时，
+必须等窗口进入 450ms 后才允许坐标点击。
+
+**4. 手势自测页（调试版）**
+
+`GestureProbeActivity`：全屏铺触摸监听，服务往屏幕中心派一次点击，
+收到触摸就显示「坐标点击在本机可用 ✓」。用途是把“我以为手势不能用”这种误判一次性排掉。
+
+**5. 修：自己窗口的 FrameLayout 事件会打断靶子页扫描**
+
+HyperOS 在靶子页之上还会抛一个 `FrameLayout` 窗口事件，旧逻辑会把它当成“切回跳跳自己”
+而 `stopScan()`，导致靶子页扫到一半就停。现在只有确实从别的应用切回来才停。
+
+---
+
 ### v1.10.0（按应用记忆 + 识别现场录制 + 真机巡检修复）
 
 这一版不是加功能，而是**把「为什么这个应用跳不过」变成可查的问题**，并顺手修掉真机巡检里暴露的四个坑。
@@ -67,16 +117,19 @@ MIUI / HyperOS 的启动动画期间，无障碍报出来的 bounds 会带上缩
   `ms_skipView` `nad_skip_view` `ptgSkipLayout` `lv_skip_text_view` …
 - 文案正则补上 SDK 的写法：`3秒后跳过` `3s跳过` `跳过·3` `跳過廣告` `Skip in 3s` …
 
-**6. 手势兜底的真实结论（重要）**
+**6. 手势兜底：先修正了一处误判**
 
-这台 K60（HyperOS，`capabilities=33`，无 `CAN_PERFORM_GESTURES`）上：
+v1.10.0 开发中一度认为「这台机器上坐标点击不可用」：`capabilities=33` 没有
+`CAN_PERFORM_GESTURES`，`dispatchGesture` 却返回 true、回调还报 onCompleted。
+后来发现那个结论是**测试方法错了**——用来接触摸的探针页当时没装上（activity 复用了旧
+Intent，extras 没生效），所以“没收到触摸”不等于“手势没注入”。
 
-- `dispatchGesture` 返回 true、回调 `onCompleted` 也照常触发；
-- 但用全屏触摸探针验证，**屏幕根本收不到这一下触摸**。
+v1.11.0 加了专门的 `GestureProbeActivity`（见下节）复测：**坐标点击在这台 Xiaomi 14 Pro
+上是可用的**。因此：
 
-也就是说「点不动」的广告在这类 ROM 上确实无解，只能靠 `performAction`。
-现在改成靠 `onCancelled` 回调判定，并增加了一条：不再要求节点 `isClickable`，
-先对节点本身试 `ACTION_CLICK`（WebView / 自定义 View 常常能吃下），再向上找可点祖先。
+- 不再用能力位阻止手势，改为看 `onCancelled` 回调；
+- 非可点击的跳过控件可以正常用坐标兜底点掉（自测靶子 `nc=true` 已验证命中）；
+- 「点不动」的情况现在只剩「窗口没稳定就点了」这一类，已由稳定窗口守卫解决。
 
 **7. 真机批量巡检**
 

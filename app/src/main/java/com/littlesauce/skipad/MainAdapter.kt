@@ -38,6 +38,7 @@ class MainAdapter(
         fun onSelfTest()
         fun onDeviceCheck()
         fun onOnboarding()
+        fun onGestureTest()
         fun onAppToggled(pkg: String, enabled: Boolean)
     }
 
@@ -105,6 +106,8 @@ class MainAdapter(
             // 现场录制是排查工具，只给调试版露出来
             val isDev = b.root.context.packageName.endsWith(".dev")
             b.rowDiag.visibility = if (isDev) android.view.View.VISIBLE else android.view.View.GONE
+            b.btnGestureTest.visibility = if (isDev) android.view.View.VISIBLE else android.view.View.GONE
+            b.btnGestureTest.setOnClickListener { callbacks.onGestureTest() }
             if (isDev) bindSwitch(b.swDiag, Prefs.diag(b.root.context)) { callbacks.onDiagChanged(it) }
             b.tvLastLog.text = DebugLog.latest()
 

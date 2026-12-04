@@ -61,10 +61,21 @@ object SelfCheck {
         val dpi = ctx.resources.displayMetrics.densityDpi
         val running = SkipAdService.state(ctx) == SkipAdService.State.RUNNING
         val cls = deviceClass(w, h, dpi)
+        val profile = DeviceProfile.ensure(ctx)
 
         val steps = listOf(
+            Step(
+                "识别机型",
+                "${profile.displayName()}（${profile.model}）· API ${profile.sdk}",
+                true
+            ),
             Step("测量屏幕", "$w × $h", w > 0 && h > 0),
             Step("读取显示密度", "$dpi dpi", dpi > 0),
+            Step(
+                "实测系统栏",
+                "状态栏/挖孔 ${profile.topInset}px · 导航 ${profile.bottomInset}px · ${profile.navText}",
+                profile.topInset > 0
+            ),
             Step("无障碍服务", if (running) "运行中" else "未开启，稍后可在菜单里补", running),
             Step("校准判定区域", cornerHint(cls), true)
         )

@@ -21,6 +21,7 @@ object Prefs {
     private const val K_AGGRESSIVE = "aggressive"
     private const val K_LEARN = "learn"
     private const val K_DIAG = "diag_dump"
+    private const val K_DEVICE = "device_profile"
     private const val K_THEME = "theme_mode"
     private const val K_FIRST_RUN = "first_run_done"
     private const val K_PROTECTED_INIT = "protected_inited"
@@ -88,6 +89,10 @@ object Prefs {
     /** 记录识别现场：把目标应用开屏时的无障碍树落盘，排查「为什么跳不过」用。 */
     fun diag(c: Context): Boolean = sp(c).getBoolean(K_DIAG, false)
     fun setDiag(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_DIAG, v).apply()
+
+    /** 本机显示配置（首启实测，屏幕/导航变化时重测）。 */
+    fun deviceProfile(c: Context): String? = sp(c).getString(K_DEVICE, null)
+    fun setDeviceProfile(c: Context, v: String) = sp(c).edit().putString(K_DEVICE, v).apply()
 
     /** 实际生效的阈值。宽松模式只小幅下探，不会低到把弱证据放过去。 */
     fun effectiveMinScore(c: Context): Int = if (loose(c)) 45 else minScore(c)

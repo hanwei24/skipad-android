@@ -41,6 +41,7 @@
     <string name="device_check">设备自检</string>
     <string name="learned_rules">记忆规则</string>
     <string name="diag_switch">记录识别现场（排查用）</string>
+    <string name="gesture_test">手势自测（能否坐标点击）</string>
     <string name="onboarding">首次设置向导</string>
 
     <!-- 应用列表 -->

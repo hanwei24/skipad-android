@@ -3,12 +3,20 @@
 
     <application>
 
-        <!-- 仅调试版（.dev）包含的自测靶子页面 -->
+        <!-- 仅调试版（dev）包含的自测靶子页面 -->
         <activity
             android:name=".AdTestActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:label="广告靶子"
+            android:theme="@style/Theme.SkipAd" />
+
+        <!-- 手势/坐标点击探针（导出让 adb 也能直接拉起自测） -->
+        <activity
+            android:name=".GestureProbeActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="手势自测"
             android:theme="@style/Theme.SkipAd" />
 
     </application>

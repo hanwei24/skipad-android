@@ -252,6 +252,20 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         startActivity(Intent(this, OnboardingActivity::class.java))
     }
 
+    override fun onGestureTest() {
+        val cls = runCatching { Class.forName("com.littlesauce.skipad.GestureProbeActivity") }.getOrNull()
+        if (cls == null) {
+            toast("纯净版不含手势自测页，请用调试版")
+            return
+        }
+        if (SkipAdService.state(this) != SkipAdService.State.RUNNING) {
+            toast("先打开无障碍服务再自测")
+            return
+        }
+        startActivity(Intent(this, cls))
+        toast("探针页会在 4 秒内自动关闭，结果看运行日志")
+    }
+
     override fun onDeviceCheck() {
         val sc = SelfCheck.run(this)
         val sb = StringBuilder()
