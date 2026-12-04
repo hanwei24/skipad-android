@@ -12,8 +12,8 @@ android {
         applicationId = "com.littlesauce.skipad"
         minSdk = 29
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.15.2"
+        versionCode = 20
+        versionName = "1.15.3"
     }
 
     /**
@@ -68,5 +68,6 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
 }
+
 
 

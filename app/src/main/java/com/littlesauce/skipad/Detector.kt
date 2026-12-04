@@ -71,7 +71,14 @@ object Detector {
          */
         val adContainer: Boolean = false,
         /** 本轮扫到的可交互节点数，用来判断「这是应用主界面」还是「空壳广告页」。 */
-        val interactive: Int = 0
+        val interactive: Int = 0,
+        /** 本轮扫到的文字节点数。 */
+        val textNodes: Int = 0,
+        /**
+         * 空白页：整棵树 0 个可点、文字 ≤2，且根节点铺满屏幕。
+         * 知乎的开屏就是这样——纯图片/ Surface 绘制，一个跳过节点都没有。
+         */
+        val blankPage: Boolean = false
     ) {
         fun summary(): String {
             val sb = StringBuilder()
@@ -245,7 +252,9 @@ object Detector {
             adSignals = ctx.adSignals(),
             offscreen = ctx.offscreen,
             adContainer = ctx.adContainer,
-            interactive = ctx.interactiveCount
+            interactive = ctx.interactiveCount,
+            textNodes = ctx.textNodeCount,
+            blankPage = ctx.blankPage(root)
         )
     }
 
@@ -290,6 +299,23 @@ object Detector {
 
         fun fromTargetWindow(): Boolean =
             targetPkg == null || rootPkg == null || rootPkg == targetPkg
+
+        /**
+         * 空白页判定：可交互 ≤1、文字 ≤2，且根节点几乎铺满屏幕。
+         *
+         * 知乎的启动页就是 `launch_layout`（可点，整页）+ 一个空 show_layout，
+         * 广告画在里面但没有节点，所以这里允许 1 个可点（就是广告本身那块）。
+         */
+        fun blankPage(root: AccessibilityNodeInfo): Boolean {
+            if (interactiveCount > 1) return false
+            if (textNodeCount > 2) return false
+            val r = Rect()
+            runCatching { root.getBoundsInScreen(r) }.getOrNull()
+            if (r.width() <= 0 || r.height() <= 0) return false
+            val fillW = r.width().toFloat() / w
+            val fillH = r.height().toFloat() / h
+            return fillW > 0.9f && fillH > 0.75f
+        }
 
         fun withinBudget(): Boolean {
             if (SystemClock.uptimeMillis() - startAt > budgetMs) {

@@ -19,6 +19,13 @@ object Changelog {
     /** 从新到旧。 */
     val entries: List<Entry> = listOf(
         Entry(
+            "1.15.3", "2026-12-05",
+            listOf(
+                "修：系统 UI 的窗口事件（状态栏/音量条/通知横幅）会把正在进行的开屏扫描掐断——知乎 3 秒才出现的「跳过」因此永远等不到",
+                "支持「纯图片开屏」：3.5 秒后整页仍空白（≤1 可点、文字≤2）时按机型锚点只点一发"
+            )
+        ),
+        Entry(
             "1.15.2", "2026-12-05",
             listOf(
                 "修：广告跳过后仍在应用内部按广告位置误点",
@@ -129,4 +136,6 @@ object Changelog {
         return entries.firstOrNull { it.version == v } ?: entries.first()
     }
 }
+
+
 

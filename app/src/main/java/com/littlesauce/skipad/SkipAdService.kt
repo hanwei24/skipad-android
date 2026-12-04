@@ -97,7 +97,8 @@ class SkipAdService : AccessibilityService() {
         /** 系统壳包名：这些窗口里的数字/图标不是广告跳过键。 */
         private val SYSTEM_PKGS = setOf(
             "android",
-            "com.android.systemui"
+            "com.android.systemui",
+            "miui.systemui.plugin"
         )
 
         fun isServiceEnabled(ctx: Context): Boolean {
@@ -194,8 +195,14 @@ class SkipAdService : AccessibilityService() {
     private var pendingBlindAt = 0L
     /** 本轮是否见到过开屏广告容器特征。 */
     private var sawAdContainer = false
+    /** 本轮是否见到过「空白启动页」（知乎那种纯图片开屏）。 */
+    private var sawBlankPage = false
+    /** 空白页只点一发，避免在真正的加载页上乱点。 */
+    private var blankBlindDone = false
     /** 最近一拍是否仍有广告容器（用来判断盲点后广告有没有消失，避免继续乱点）。 */
     private var adContainerNow = false
+    /** 最近一拍是否仍是空白启动页。 */
+    private var blankPageNow = false
 
     // 一轮窗口内的统计
     private var tickCount = 0
@@ -404,6 +411,11 @@ class SkipAdService : AccessibilityService() {
         // 现场录制和扫描解耦：浏览器、黑名单应用也录，方便排查「为什么这个应用跳不过」
         maybeStartDiag(pkg, cls)
 
+        // 系统壳窗口（状态栏下拉、音量条、通知横幅、MIUI 自己的浮层）随时会插进来。
+        // 它们不是「用户离开了当前应用」，绝对不能在这里 stopScan —— 否则开屏广告
+        // 跳到一半就被自己的扫描中断了（知乎就是这么漏的：3 秒时冒出个 systemui 窗口）。
+        if (pkg in SYSTEM_PKGS) return
+
         if (pkg in IGNORED_PKGS || pkg in launchers) {
             if (activePkg != null) DebugLog.add("EVT", "离开应用到 $pkg")
             stopScan()
@@ -436,6 +448,8 @@ class SkipAdService : AccessibilityService() {
             smartBlindCount = 0
             smartBlindNextAt = 0L
             sawAdContainer = false
+            sawBlankPage = false
+            blankBlindDone = false
             tickCount = 0
             nullRootCount = 0
             sawRoot = false
@@ -560,6 +574,7 @@ class SkipAdService : AccessibilityService() {
         var bestResult: Detector.ScanResult? = null
         var totalVisited = 0
         var adContainerSeen = false
+        var blankSeen = false
         var maxInteractive = 0
 
         val looseGeo = autoTier >= 2
@@ -578,6 +593,7 @@ class SkipAdService : AccessibilityService() {
             }
             totalVisited += res.visited
             if (res.adContainer) adContainerSeen = true
+            if (res.blankPage) blankSeen = true
             if (res.interactive > maxInteractive) maxInteractive = res.interactive
             if (res.top.isNotEmpty()) {
                 val curBest = bestResult?.top?.firstOrNull()?.score ?: -1
@@ -608,7 +624,9 @@ class SkipAdService : AccessibilityService() {
 
         if (bestResult?.adPage == true) sawAdPage = true
         if (adContainerSeen) sawAdContainer = true
+        if (blankSeen) sawBlankPage = true
         adContainerNow = adContainerSeen
+        blankPageNow = blankSeen
 
         if (sawAdPage || adContainerNow) {
             captureAdTree(
@@ -631,7 +649,8 @@ class SkipAdService : AccessibilityService() {
         }
 
         // 盲点后广告真的消失了 → 记住这个应用该用第几发锚点
-        if (pendingBlindAt > 0 && !adContainerNow && now - pendingBlindAt < 2600) {
+        // （空白页也算「还在」：否则点完立刻就会误判成有效）
+        if (pendingBlindAt > 0 && !adContainerNow && !blankPageNow && now - pendingBlindAt < 2600) {
             val p = activePkg
             if (p != null) {
                 BlindMemory.record(this, p, pendingBlindIdx)
@@ -875,9 +894,15 @@ class SkipAdService : AccessibilityService() {
      */
     private fun maybeSmartBlind(now: Long) {
         if (!Prefs.smartBlind(this)) return
-        if (hitOnce || !adContainerNow) return
-        if (now < smartBlindNextAt) return
+        if (hitOnce) return
         val elapsed = now - windowStartAt
+        // 两种可以盲点的页面：
+        //   1) 广告容器（整页 0 可点的空壳）—— 最多 4 发；
+        //   2) 刚启动时的空白页（知乎那种纯图片开屏）—— 只点 1 发，保守。
+        val containerNow = adContainerNow
+        val blankNow = sawBlankPage && elapsed in 3500L..6500L && !blankBlindDone
+        if (!containerNow && !blankNow) return
+        if (now < smartBlindNextAt) return
         if (elapsed < STABLE_WINDOW_MS) return
         if (smartBlindCount >= 4) return
         val anchors = deviceProfile?.anchors() ?: return
@@ -887,6 +912,7 @@ class SkipAdService : AccessibilityService() {
         val idx = (startIdx + smartBlindCount) % anchors.size
         val a = anchors[idx]
         smartBlindCount++
+        if (blankNow && !containerNow) blankBlindDone = true
         // 第一发等 1.1s 看反应，后面每次隔 1.4s 再补；总共 4 发覆盖到约 4.5s
         smartBlindNextAt = now + if (smartBlindCount == 1) 1100L else 1400L
         pendingBlindIdx = idx
@@ -894,7 +920,8 @@ class SkipAdService : AccessibilityService() {
         if (gestureTap(a[0], a[1])) {
             DebugLog.add(
                 "BLIND",
-                "广告容器无按钮，按机型锚点第${smartBlindCount}发 (${a[0].toInt()}, ${a[1].toInt()})"
+                (if (blankNow && !containerNow) "空白启动页，" else "广告容器无按钮，") +
+                        "按机型锚点第${smartBlindCount}发 (${a[0].toInt()}, ${a[1].toInt()})"
             )
             diagEvent("盲点第${smartBlindCount}发 (${a[0].toInt()}, ${a[1].toInt()})")
         }
