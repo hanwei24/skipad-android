@@ -140,14 +140,6 @@ object Detector {
         "login", "sign in", "sign up", "privacy", "download", "install", "allow", "deny"
     )
 
-    private val ID_HINTS = arrayOf(
-        "skip", "splash_close", "ad_skip", "skip_ad", "close_ad", "ad_close", "tt_splash",
-        // v1.10.0：常见 SDK / 自研实现的控件名
-        "skip_view", "skip_btn", "skip_text", "skipbtn", "splash_skip", "ad_skip_view",
-        "tt_splash_skip", "ksad_skip", "gdt_skip", "bd_skip", "jump_btn", "jumpview",
-        "tv_skip", "iv_skip", "img_skip", "btn_skip", "ad_skip_container"
-    )
-
     /** 弱证据的佐证 id。 */
     private val WEAK_ID_HINTS = arrayOf(
         "skip", "countdown", "count_down", "timer", "splash", "close_ad", "ad_close",
@@ -155,21 +147,27 @@ object Detector {
     )
 
     /**
-     * 「自证」id：这些命名本身就说明它是开屏广告的跳过/关闭控件。
+     * 「自证」id：这些命名本身就说明它是开屏广告的跳过/关闭控件，命中即算语义证据。
      *
-     * 词表来自对真机 APK 资源表的挖掘（aapt2 dump resources），覆盖常见广告 SDK：
-     *   Kuaishou  ksad_skip_view_skip / ksad_skip_icon / ksad_splash_circle_skip_right_view
-     *   Baidu     tobil_splash_skip_ll / tobil_splash_skip_text / sdm_myoffer_splash_skip
-     *   Tencent   ms_skipView / ms_instream_skip / nad_skip_view
-     *   其他      ptgSkipLayout / ptgSplashSkipFl / lv_skip_text_view
-     *
-     * 命中这些 id 时不再要求「整页判定为广告页」——id 本身就是证据。
+     * 词表来自对真机 APK 资源表的挖掘（aapt2 dump resources），带 SDK 前缀的才放进来：
+     *   Kuaishou  ksad_skip_view_skip / ksad_skip_icon
+     *   Baidu     tobil_splash_skip_ll / sdm_myoffer_splash_skip
+     *   Tencent   ms_skipView / nad_skip_view
+     *   其他      ptgSkipLayout / welcome_advertise_close / skip_time / view_skip_button
      */
-    private val STRONG_ID_HINTS = arrayOf(
-        "skip_view", "skip_icon", "skip_btn", "skipbtn", "skip_text", "skipview",
-        "splash_skip", "ksad_skip", "tobil_splash_skip", "sdm_myoffer_splash_skip",
-        "nad_skip", "ms_skip", "ptgskip", "btn_skip", "tv_skip", "iv_skip", "img_skip",
-        "jump_btn"
+    private val CERTAIN_ID_HINTS = arrayOf(
+        "ksad_skip", "tobil_splash_skip", "sdm_myoffer_splash_skip", "nad_skip", "ms_skip",
+        "ptgskip", "splash_skip", "ad_skip", "skip_ad", "ad_skip_view", "tt_splash_skip",
+        "view_skip_button", "welcome_advertise_close", "skip_time", "btskip", "msplashbtjump"
+    )
+
+    /**
+     * 通用跳过 id：`tv_skip` / `btn_skip` / `jump` 这种每家都可能起名的，
+     * 只算「佐证」，仍然要有整页广告判定撑腰——不然银行类应用的引导页
+     * 右上角一个 tv_skip 也会被当成广告跳过键（真机踩到过）。
+     */
+    private val GENERIC_ID_HINTS = arrayOf(
+        "skip", "jump"
     )
 
     // ------------------------------------------------------------------ 对外入口
@@ -492,15 +490,15 @@ object Detector {
                 if (hintReason.isEmpty()) hintReason = "描述含倒计时"
             }
         }
-        if (id.isNotEmpty() && STRONG_ID_HINTS.any { id.contains(it) }) {
+        if (id.isNotEmpty() && CERTAIN_ID_HINTS.any { id.contains(it) }) {
             hintScore += 46
             semanticEvidence = true
             idEvidence = true
-            hintReason = "id 自证 ${STRONG_ID_HINTS.first { id.contains(it) }}"
-        } else if (id.isNotEmpty() && ID_HINTS.any { id.contains(it) }) {
+            hintReason = "id 自证 ${CERTAIN_ID_HINTS.first { id.contains(it) }}"
+        } else if (id.isNotEmpty() && GENERIC_ID_HINTS.any { id.contains(it) }) {
             hintScore += 36
             idEvidence = true
-            if (hintReason.isEmpty()) hintReason = "id 含 ${ID_HINTS.first { id.contains(it) }}"
+            if (hintReason.isEmpty()) hintReason = "id 含 ${GENERIC_ID_HINTS.first { id.contains(it) }}"
         }
         if (text.isNotEmpty() && text.contains("跳过") && text.length <= 10) {
             hintScore += 30
