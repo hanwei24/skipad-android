@@ -172,10 +172,6 @@ class SkipAdService : AccessibilityService() {
     private var bubbleView: View? = null
     private var bubbleToken = 0
 
-    // 顶部进度条
-    private var progressRoot: View? = null
-    private var progressFill: View? = null
-
     // ------------------------------------------------------------------ 生命周期
 
     override fun onServiceConnected() {
@@ -229,7 +225,6 @@ class SkipAdService : AccessibilityService() {
         instance = null
         stopScan()
         removeBubble()
-        removeProgress()
         main.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -239,11 +234,6 @@ class SkipAdService : AccessibilityService() {
         super.onConfigurationChanged(newConfig)
         refreshScreenSize()
         DebugLog.add("CFG", "屏幕变化 -> ${screenW}x$screenH，重新校准")
-        // 正在扫描的话，进度条宽度也要跟着重建
-        if (scanning) {
-            removeProgress()
-            showProgress()
-        }
     }
 
     // ------------------------------------------------------------------ 事件入口
@@ -347,15 +337,12 @@ class SkipAdService : AccessibilityService() {
     private fun startScanLoop() {
         if (scanning) return
         scanning = true
-        removeProgress()
-        showProgress()
         main.removeCallbacks(scanLoop)
         main.post(scanLoop)
     }
 
     private fun stopScan() {
         scanning = false
-        finishProgress()
         main.removeCallbacks(scanLoop)
     }
 
@@ -365,7 +352,6 @@ class SkipAdService : AccessibilityService() {
             val started = SystemClock.uptimeMillis()
             if (started > deadline) {
                 scanning = false
-                finishProgress()
                 val p = activePkg
                 if (p != null && !hitOnce && tickCount > 8 && sawAdPage) {
                     FailLog.record(this@SkipAdService, p, "确实是广告页，但没认出来")
@@ -393,11 +379,6 @@ class SkipAdService : AccessibilityService() {
             return
         }
         tickCount++
-        // 进度条跟着窗口时间走
-        val winMs = Prefs.windowMs(this).toFloat()
-        if (winMs > 0 && windowStartAt > 0) {
-            updateProgress((now - windowStartAt) / winMs)
-        }
         if (now < clickCooldownUntil) return
 
         // 开屏广告不一定是活动窗口：摇一摇 / 插屏 / 开屏悬浮层都在独立窗口里。
@@ -499,7 +480,6 @@ class SkipAdService : AccessibilityService() {
                         "rect=[${hit.rect.left},${hit.rect.top},${hit.rect.right},${hit.rect.bottom}] 屏幕=${screenW}x$screenH"
             )
             if (Prefs.toast(this)) showSkipBubble()
-            finishProgress()
         } else {
             FailLog.record(this, pkg, "跳过按钮点不动")
             DebugLog.add("CLICK", "点击失败（既不可无障碍点击，也没有手势权限）")
@@ -768,66 +748,6 @@ class SkipAdService : AccessibilityService() {
         sb.append("\n规则：STRONG 文本精确命中直接认；HINT 需 ≥55 分；")
         sb.append("WEAK（裸数字/×）还必须同时满足「在四角 + 有 id/描述佐证 + 整页判定为广告页」。")
         return sb.toString()
-    }
-
-    // ------------------------------------------------------------------ 顶部进度条
-
-    private fun statusBarHeightPx(): Int {
-        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
-        return if (id > 0) resources.getDimensionPixelSize(id) else dp(26)
-    }
-
-    /** 应用启动后在屏幕最上方显示一条细进度条，告诉用户「正在自动识别」。 */
-    private fun showProgress() {
-        if (progressRoot != null) return
-        val wm = getSystemService(WindowManager::class.java) ?: return
-        if (screenW == 0 || screenH == 0) refreshScreenSize()
-
-        val v = runCatching {
-            LayoutInflater.from(this).inflate(R.layout.view_progress, null)
-        }.getOrNull() ?: return
-
-        val lp = WindowManager.LayoutParams(
-            screenW,
-            dp(4),
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            y = statusBarHeightPx()
-        }
-
-        if (!runCatching { wm.addView(v, lp); true }.getOrDefault(false)) return
-        progressRoot = v
-        progressFill = v.findViewById<View>(R.id.vProgress)?.also {
-            it.pivotX = 0f
-            it.scaleX = 0f
-        }
-    }
-
-    private fun updateProgress(fraction: Float) {
-        progressFill?.scaleX = fraction.coerceIn(0f, 1f)
-    }
-
-    private fun finishProgress() {
-        val v = progressRoot ?: return
-        progressFill?.animate()?.scaleX(1f)?.setDuration(120)?.start()
-        v.animate()
-            .alpha(0f)
-            .setDuration(240L)
-            .setStartDelay(150L)
-            .withEndAction { removeProgress() }
-            .start()
-    }
-
-    private fun removeProgress() {
-        val v = progressRoot ?: return
-        progressRoot = null
-        progressFill = null
-        runCatching { getSystemService(WindowManager::class.java)?.removeView(v) }
     }
 
     // ------------------------------------------------------------------ 中下方气泡提示

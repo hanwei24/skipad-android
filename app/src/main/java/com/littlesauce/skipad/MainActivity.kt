@@ -172,7 +172,15 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     }
 
     override fun onDeviceCheck() {
-        showTextDialog("设备自检", SkipAdService.deviceReport())
+        val sc = SelfCheck.run(this)
+        val sb = StringBuilder()
+        sb.append(sc.summary()).append("\n\n")
+        sc.steps.forEach {
+            sb.append(if (it.ok) "✓ " else "○ ").append(it.title).append("  ").append(it.detail).append("\n")
+        }
+        sb.append("\n——— 运行时诊断 ———\n")
+        sb.append(SkipAdService.deviceReport())
+        showTextDialog("设备自检与适配", sb.toString())
     }
 
     override fun onAppToggled(pkg: String, enabled: Boolean) {

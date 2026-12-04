@@ -53,6 +53,10 @@
     <string name="author_name">作者：HAN WEI</string>
     <string name="security_note">本应用无毒 · 无广告 · 不联网 · 不采集、不上传任何用户信息</string>
     <string name="security_detail">全部识别都在你手机本地完成，不请求网络权限，不读取账号、通讯录、位置、相册，也不会把任何数据传出设备。</string>
+
+    <string name="adapt_title">自动适配本机</string>
+    <string name="adapt_starting">正在测量…</string>
+    <string name="adapt_done">适配完成</string>
     <string name="ob_step1_title">① 开启无障碍服务</string>
     <string name="ob_step1_desc">这是跳跳工作的前提。它只读取当前屏幕上的控件文字来寻找「跳过」按钮，不采集、不上传任何内容。</string>
     <string name="ob_step1_btn">去开启</string>

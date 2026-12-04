@@ -4,7 +4,10 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -13,11 +16,40 @@ import com.littlesauce.skipad.databinding.ActivityOnboardingBinding
 
 /**
  * 首次启动的三步设置向导。
- * 顶部同时展示作者署名与安全声明（应用无网络权限，全部识别在本地完成）。
+ *
+ * 顶部先跑一遍「自动适配本机」：量屏幕、读密度、查无障碍、算判定区域，
+ * 用进度条把过程可视化出来——换设备时用户能直观看到它针对这台机器调过了。
  */
 class OnboardingActivity : AppCompatActivity() {
 
     private lateinit var b: ActivityOnboardingBinding
+    private val ui = Handler(Looper.getMainLooper())
+
+    private lateinit var adaptReport: SelfCheck.Report
+    private var adaptIndex = 0
+    private var adaptStarted = false
+
+    private val adaptRunnable = object : Runnable {
+        override fun run() {
+            if (isFinishing) return
+            val steps = adaptReport.steps
+            if (adaptIndex >= steps.size) {
+                b.pbAdapt.setProgress(100, true)
+                b.tvAdaptPercent.text = "100%"
+                b.tvAdaptStep.text = adaptReport.summary()
+                b.tvAdaptStep.setTextColor(getColor(if (adaptReport.pass) R.color.ok else R.color.warn))
+                return
+            }
+            val s = steps[adaptIndex]
+            b.tvAdaptStep.text = "正在${s.title}…"
+            val pct = adaptIndex * 100 / steps.size
+            b.pbAdapt.setProgress(pct, true)
+            b.tvAdaptPercent.text = "$pct%"
+            addStepRow(s)
+            adaptIndex++
+            ui.postDelayed(this, 300L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         applyTheme()
@@ -33,6 +65,12 @@ class OnboardingActivity : AppCompatActivity() {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
         }
+
+        if (!adaptStarted) {
+            adaptStarted = true
+            adaptReport = SelfCheck.run(this)
+            ui.postDelayed(adaptRunnable, 350L)
+        }
     }
 
     override fun onResume() {
@@ -43,6 +81,27 @@ class OnboardingActivity : AppCompatActivity() {
             if (running) R.string.close_a11y else R.string.ob_step1_btn
         )
     }
+
+    override fun onDestroy() {
+        ui.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    // ------------------------------------------------------------------ 自动适配
+
+    private fun addStepRow(s: SelfCheck.Step) {
+        val tv = TextView(this).apply {
+            text = "${if (s.ok) "✓" else "○"}  ${s.title}　${s.detail}"
+            textSize = 12f
+            setTextColor(getColor(if (s.ok) R.color.ok else R.color.warn))
+            setPadding(0, dp(5), 0, 0)
+        }
+        b.llAdaptSteps.addView(tv)
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    // ------------------------------------------------------------------ 步骤
 
     private fun mark(tv: TextView, done: Boolean) {
         tv.text = getString(if (done) R.string.ob_status_done else R.string.ob_status_todo)
@@ -100,7 +159,6 @@ class OnboardingActivity : AppCompatActivity() {
             "请从屏幕底部上滑并停住打开最近任务，把「跳跳」的卡片下拉或长按加锁，防止被系统清理。",
             Toast.LENGTH_LONG
         ).show()
-        // 把自己切到后台，用户就能在最近任务里直接看到并加锁
         moveTaskToBack(true)
     }
 }
