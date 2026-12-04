@@ -56,6 +56,23 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
                 Learned.clear(this)
                 DebugLog.add("LEARN", "已清空全部记忆规则（adb）")
             }
+            if (i.hasExtra("report")) {
+                Prefs.setReport(this, i.getBooleanExtra("report", false))
+                DebugLog.add("CFG", "失败自动上报 = ${Prefs.report(this)}（adb）")
+            }
+            i.getStringExtra("reportUrl")?.let {
+                Prefs.setReportUrl(this, it)
+                DebugLog.add("CFG", "上报地址 = $it（adb）")
+            }
+            if (i.hasExtra("reportTree")) {
+                Prefs.setReportTree(this, i.getBooleanExtra("reportTree", true))
+            }
+            if (i.getBooleanExtra("syncNow", false)) {
+                Thread {
+                    val r = SkipAdService.syncNow(this)
+                    DebugLog.add("RPT", "手动同步：$r")
+                }.start()
+            }
         }
 
         // 首次打开引导
@@ -129,6 +146,65 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     override fun onSmartBlindChanged(enabled: Boolean) {
         Prefs.setSmartBlind(this, enabled)
         DebugLog.add("CFG", "广告容器智能盲点 = $enabled")
+    }
+
+    override fun onReportChanged(enabled: Boolean) {
+        Prefs.setReport(this, enabled)
+        DebugLog.add("CFG", "失败自动上报 = $enabled")
+        if (enabled && Prefs.reportUrl(this).isEmpty()) {
+            toast("还要在「服务器地址与同步」里填地址")
+        }
+        loadApps()
+    }
+
+    override fun onReportSettings() {
+        val pad = dp(20)
+        val url = android.widget.EditText(this).apply {
+            hint = "http://192.168.31.10:8787"
+            setText(Prefs.reportUrl(this@MainActivity))
+            setSingleLine()
+            setPadding(pad, pad, pad, pad)
+        }
+        val token = android.widget.EditText(this).apply {
+            hint = "可选：上报令牌"
+            setText(Prefs.reportToken(this@MainActivity))
+            setSingleLine()
+            setPadding(pad, pad, pad, pad)
+        }
+        val body = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(android.widget.TextView(this@MainActivity).apply {
+                text = "只连你自己填的服务器；留空则完全不联网。\n" + FailReport.summary(this@MainActivity)
+                textSize = 12f
+                setPadding(pad, pad, pad, dp(8))
+            })
+            addView(url)
+            addView(token)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("失败上报与规则同步")
+            .setView(body)
+            .setPositiveButton("保存") { _, _ ->
+                Prefs.setReportUrl(this, url.text.toString())
+                Prefs.setReportToken(this, token.text.toString())
+                toast("已保存")
+                loadApps()
+            }
+            .setNeutralButton("上传并同步") { _, _ ->
+                Prefs.setReportUrl(this, url.text.toString())
+                Prefs.setReportToken(this, token.text.toString())
+                Thread {
+                    val r = SkipAdService.syncNow(this)
+                    runOnUiThread { showTextDialog("上传与同步结果", r) }
+                }.start()
+            }
+            .setNegativeButton("清空队列") { _, _ ->
+                FailReport.clear(this)
+                toast("已清空")
+                loadApps()
+            }
+            .show()
     }
 
     override fun onLearnChanged(enabled: Boolean) {

@@ -23,6 +23,10 @@ object Prefs {
     private const val K_DIAG = "diag_dump"
     private const val K_SMART_BLIND = "smart_blind"
     private const val K_LEARN_SCHEMA = "learn_schema"
+    private const val K_REPORT = "report_failures"
+    private const val K_REPORT_TREE = "report_tree"
+    private const val K_REPORT_URL = "report_url"
+    private const val K_REPORT_TOKEN = "report_token"
     private const val K_DEVICE = "device_profile"
     private const val K_THEME = "theme_mode"
     private const val K_FIRST_RUN = "first_run_done"
@@ -95,6 +99,23 @@ object Prefs {
     /** 智能盲点：仅当页面确认是开屏广告容器、且树里没有任何按钮时，按机型锚点点坐标。 */
     fun smartBlind(c: Context): Boolean = sp(c).getBoolean(K_SMART_BLIND, true)
     fun setSmartBlind(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_SMART_BLIND, v).apply()
+
+    // ------------------------------------------------------------------ 失败上报（默认关闭）
+
+    /** 失败自动上报：只有打开并且配了地址才会联网。 */
+    fun report(c: Context): Boolean = sp(c).getBoolean(K_REPORT, false)
+    fun setReport(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_REPORT, v).apply()
+
+    /** 上报时是否带无障碍树（不带就只发规则信息）。 */
+    fun reportTree(c: Context): Boolean = sp(c).getBoolean(K_REPORT_TREE, true)
+    fun setReportTree(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_REPORT_TREE, v).apply()
+
+    /** 自建服务器地址，例如 http://192.168.31.10:8787 。 */
+    fun reportUrl(c: Context): String = sp(c).getString(K_REPORT_URL, "") ?: ""
+    fun setReportUrl(c: Context, v: String) = sp(c).edit().putString(K_REPORT_URL, v.trim()).apply()
+
+    fun reportToken(c: Context): String = sp(c).getString(K_REPORT_TOKEN, "") ?: ""
+    fun setReportToken(c: Context, v: String) = sp(c).edit().putString(K_REPORT_TOKEN, v.trim()).apply()
 
     /** 本机显示配置（首启实测，屏幕/导航变化时重测）。 */
     fun deviceProfile(c: Context): String? = sp(c).getString(K_DEVICE, null)

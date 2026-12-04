@@ -26,7 +26,7 @@ class AdTestActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         if (intent.getBooleanExtra("splashblind", false)) {
-            setupSplashBlindPage()
+            setupSplashBlindPage(noTarget = intent.getBooleanExtra("failtest", false))
             return
         }
         if (intent.getBooleanExtra("plain", false)) {
@@ -42,7 +42,7 @@ class AdTestActivity : AppCompatActivity() {
      * 跳过按钮节点（和迅雷那类广告一样）。右上角铺一块透明的命中区，
      * 服务按机型锚点轻点时会落到这里，用来验证坐标兜底的落点对不对。
      */
-    private fun setupSplashBlindPage() {
+    private fun setupSplashBlindPage(noTarget: Boolean = false) {
         val root = FrameLayout(this).apply {
             id = R.id.splash_ad_container
             setBackgroundColor(0xFF101010.toInt())
@@ -52,7 +52,11 @@ class AdTestActivity : AppCompatActivity() {
             setTextColor(0xFF9E9E9E.toInt())
             textSize = 16f
             gravity = Gravity.CENTER
-            text = "模拟自绘开屏广告\n无障碍树里没有跳过按钮，只能按机型锚点轻点"
+            text = if (noTarget) {
+                "模拟「盲点也点不中」的开屏广告\n用于验证失败留证与上报"
+            } else {
+                "模拟自绘开屏广告\n无障碍树里没有跳过按钮，只能按机型锚点轻点"
+            }
         }
         root.addView(
             tip,
@@ -63,22 +67,24 @@ class AdTestActivity : AppCompatActivity() {
             )
         )
 
-        // 右上角「画上去的」跳过键：x 1200~1400，y 168~340（覆盖 anchor1 = 1296,257）
-        val hot = android.view.View(this)
-        val lp = FrameLayout.LayoutParams(dp(200), dp(172)).apply {
-            gravity = Gravity.TOP or Gravity.END
-            topMargin = dp(48)
-            rightMargin = dp(40)
-        }
-        hot.setOnTouchListener { _, e ->
-            if (e.action == MotionEvent.ACTION_UP) {
-                DebugLog.add("TEST", "盲点命中跳过区 x=${e.rawX.toInt()} y=${e.rawY.toInt()}")
-                tip.text = "命中 ✓\n(${e.rawX.toInt()}, ${e.rawY.toInt()})"
-                hot.postDelayed({ if (!isFinishing) finish() }, 700L)
+        if (!noTarget) {
+            // 右上角「画上去的」跳过键：x 1200~1400，y 168~340（覆盖 anchor1 = 1296,257）
+            val hot = android.view.View(this)
+            val lp = FrameLayout.LayoutParams(dp(200), dp(172)).apply {
+                gravity = Gravity.TOP or Gravity.END
+                topMargin = dp(48)
+                rightMargin = dp(40)
             }
-            true
+            hot.setOnTouchListener { _, e ->
+                if (e.action == MotionEvent.ACTION_UP) {
+                    DebugLog.add("TEST", "盲点命中跳过区 x=${e.rawX.toInt()} y=${e.rawY.toInt()}")
+                    tip.text = "命中 ✓\n(${e.rawX.toInt()}, ${e.rawY.toInt()})"
+                    hot.postDelayed({ if (!isFinishing) finish() }, 700L)
+                }
+                true
+            }
+            root.addView(hot, lp)
         }
-        root.addView(hot, lp)
 
         setContentView(root)
 
