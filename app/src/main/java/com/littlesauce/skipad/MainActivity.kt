@@ -37,6 +37,27 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
 
         Prefs.initDefaults(this)
 
+        // 自动化排查入口：adb shell am start -n <包名>/.MainActivity --ez diag true
+        // 省得为了打开「记录识别现场」去手点开关（发布版不可 debuggable，adb 改不了 SharedPreferences）。
+        intent?.let { i ->
+            if (i.hasExtra("diag")) {
+                Prefs.setDiag(this, i.getBooleanExtra("diag", false))
+                DebugLog.add("CFG", "记录识别现场 = ${Prefs.diag(this)}（adb）")
+            }
+            if (i.hasExtra("aggressive")) {
+                Prefs.setAggressive(this, i.getBooleanExtra("aggressive", false))
+                DebugLog.add("CFG", "激进兜底 = ${Prefs.aggressive(this)}（adb）")
+            }
+            if (i.hasExtra("learn")) {
+                Prefs.setLearn(this, i.getBooleanExtra("learn", false))
+                DebugLog.add("CFG", "按应用记忆 = ${Prefs.learn(this)}（adb）")
+            }
+            if (i.getBooleanExtra("clearlearn", false)) {
+                Learned.clear(this)
+                DebugLog.add("LEARN", "已清空全部记忆规则（adb）")
+            }
+        }
+
         // 首次打开引导
         if (Prefs.isFirstRun(this)) {
             startActivity(Intent(this, OnboardingActivity::class.java))
@@ -103,6 +124,66 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     override fun onAggressiveChanged(enabled: Boolean) {
         Prefs.setAggressive(this, enabled)
         DebugLog.add("CFG", "激进兜底 = $enabled")
+    }
+
+    override fun onLearnChanged(enabled: Boolean) {
+        Prefs.setLearn(this, enabled)
+        DebugLog.add("CFG", "按应用记忆 = $enabled")
+    }
+
+    override fun onDiagChanged(enabled: Boolean) {
+        Prefs.setDiag(this, enabled)
+        DebugLog.add("CFG", "记录识别现场 = $enabled")
+        if (enabled) {
+            toast("已开启：打开目标应用后，现场会存到 Android/data/${packageName}/files/diag/")
+        } else {
+            toast("已关闭现场录制")
+        }
+    }
+
+    override fun onShowLearned() {
+        val rules = Learned.all(this)
+        if (rules.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("记忆规则")
+                .setMessage(
+                    "还没有记住任何应用。\n\n" +
+                            "成功跳过开屏广告后，跳跳会把这个按钮的 id / 文案记下来（点击后 1.2 秒复查，" +
+                            "按钮确实消失了才记）。下次进同一个应用，第一拍就能直接点。"
+                )
+                .setPositiveButton("知道了", null)
+                .show()
+            return
+        }
+
+        val fmt = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+        val byPkg = rules.groupBy { it.pkg }
+        val body = byPkg.entries.sortedByDescending { e -> e.value.maxOf { it.hits } }
+            .joinToString("\n\n") { (pkg, list) ->
+                val label = runCatching {
+                    val pm = packageManager
+                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                }.getOrDefault(pkg)
+                val lines = list.sortedByDescending { it.hits }.joinToString("\n") {
+                    "  ${it.title()}   ${it.hits} 次 · ${fmt.format(java.util.Date(it.at))}"
+                }
+                "$label  ($pkg)\n$lines"
+            }
+
+        AlertDialog.Builder(this)
+            .setTitle("记忆规则（${byPkg.size} 个应用）")
+            .setMessage(
+                "$body\n\n只保存控件指纹（id / 文案 / 相对位置），不含任何页面内容。" +
+                        "发现某个应用被误点，可以在这里清空后重新学习。"
+            )
+            .setPositiveButton("清空全部") { _, _ ->
+                Learned.clear(this)
+                DebugLog.add("LEARN", "已清空全部记忆规则")
+                loadApps()
+                toast("已清空")
+            }
+            .setNegativeButton("关闭", null)
+            .show()
     }
 
     override fun onThemeChanged(mode: Int) {

@@ -19,6 +19,8 @@ object Prefs {
     private const val K_MIN_SCORE = "min_score"
     private const val K_LOOSE = "loose"
     private const val K_AGGRESSIVE = "aggressive"
+    private const val K_LEARN = "learn"
+    private const val K_DIAG = "diag_dump"
     private const val K_THEME = "theme_mode"
     private const val K_FIRST_RUN = "first_run_done"
     private const val K_PROTECTED_INIT = "protected_inited"
@@ -78,6 +80,14 @@ object Prefs {
     /** 激进兜底：识别不到时盲点右上角。 */
     fun aggressive(c: Context): Boolean = sp(c).getBoolean(K_AGGRESSIVE, false)
     fun setAggressive(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_AGGRESSIVE, v).apply()
+
+    /** 按应用记忆：记住每个应用成功跳过的控件，下次直接点。 */
+    fun learn(c: Context): Boolean = sp(c).getBoolean(K_LEARN, true)
+    fun setLearn(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_LEARN, v).apply()
+
+    /** 记录识别现场：把目标应用开屏时的无障碍树落盘，排查「为什么跳不过」用。 */
+    fun diag(c: Context): Boolean = sp(c).getBoolean(K_DIAG, false)
+    fun setDiag(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_DIAG, v).apply()
 
     /** 实际生效的阈值。宽松模式只小幅下探，不会低到把弱证据放过去。 */
     fun effectiveMinScore(c: Context): Int = if (loose(c)) 45 else minScore(c)

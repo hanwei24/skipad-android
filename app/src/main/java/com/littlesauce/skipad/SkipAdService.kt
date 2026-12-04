@@ -49,8 +49,12 @@ class SkipAdService : AccessibilityService() {
         private var instance: SkipAdService? = null
 
         private const val SCAN_INTERVAL_MS = 110L
+        /** 窗口切换后第一拍扫描的延迟：避开系统入场动画（动画期间节点坐标不可靠）。 */
+        private const val FIRST_TICK_DELAY_MS = 150L
         private const val CLICK_COOLDOWN_MS = 1200L
         private const val SAME_TARGET_GUARD_MS = 3000L
+        /** 点完之后多久回头确认「按钮真的没了」，确认过了才写进记忆。 */
+        private const val LEARN_VERIFY_MS = 1200L
 
         /** 永远不处理的目标：桌面、负一屏、系统安装器、浏览器。 */
         private val IGNORED_PKGS = setOf(
@@ -159,11 +163,26 @@ class SkipAdService : AccessibilityService() {
     private var tickCount = 0
     private var nullRootCount = 0
     private var sawRoot = false
+    private var maxScoreSeen = 0
+    private var maxLabelSeen = ""
 
     // 最近一次目标应用的识别快照（用户切回跳跳后仍可查看）
     private var snapshotPkg: String? = null
     private var snapshotText: String? = null
     private var snapshotAt = 0L
+
+    // 按应用记忆（v1.10.0）：当前应用上次成功跳过的控件
+    private var learnedRule: Learned.Rule? = null
+    private var learnToken = 0
+
+    // 识别现场录制（排查用）
+    private val diagSamples = ArrayList<String>(12)
+    private var diagPkg: String? = null
+    private var diagTick = 0
+    private var diagHitNote = ""
+
+    /** 系统把我们的手势取消了（能力位缺失 / ROM 限制）→ 之后不再浪费动作。 */
+    private var gestureBroken = false
 
     private var screenW = 0
     private var screenH = 0
@@ -280,10 +299,15 @@ class SkipAdService : AccessibilityService() {
         val isSelfTest = event.className?.toString()?.contains("AdTestActivity") == true
         if (pkg == packageName && !isSelfTest) {
             stopScan()
+            // 清掉窗口缓存，否则「回到刚才那个应用同一个页面」会被当成没换窗口而不重扫
+            activePkg = null
+            activeClass = null
+            deadline = 0L
             return
         }
         if (pkg in IGNORED_PKGS || pkg in launchers) {
             if (activePkg != null) DebugLog.add("EVT", "离开应用到 $pkg")
+            flushDiag("离开应用到 $pkg")
             stopScan()
             activePkg = null
             return
@@ -300,6 +324,7 @@ class SkipAdService : AccessibilityService() {
         if (windowChanged) {
             // 新的应用或同一应用里换了一个页面 → 重新开一轮扫描窗口。
             // 只按包名判断会漏掉「应用内二次跳转看到的插屏/开屏广告」。
+            flushDiag("切换到 $pkg")
             activePkg = pkg
             activeClass = cls
             val windowMs = Prefs.windowMs(this)
@@ -312,6 +337,8 @@ class SkipAdService : AccessibilityService() {
             tickCount = 0
             nullRootCount = 0
             sawRoot = false
+            maxScoreSeen = 0
+            maxLabelSeen = ""
             autoTier = -1
             pendingVerifyAt = 0L
             lastLabel = null
@@ -320,13 +347,18 @@ class SkipAdService : AccessibilityService() {
             sawAdPage = false
             scanning = false
             refreshScreenSize()
-            startScanLoop()
+            learnedRule = if (Prefs.learn(this)) Learned.get(this, pkg) else null
+            startDiag(pkg)
+            startScanLoop(FIRST_TICK_DELAY_MS)
+            learnedRule?.let {
+                DebugLog.add("LEARN", "$pkg 有记忆规则 ${it.title()}，累计 ${it.hits} 次")
+            }
             DebugLog.add(
                 "EVT",
                 "进入 $pkg（${appLabel(pkg)}）cls=$cls，窗口 ${windowMs}ms，阈值 ${Prefs.effectiveMinScore(this)}"
             )
         } else if (!scanning && SystemClock.uptimeMillis() < deadline) {
-            startScanLoop()
+            startScanLoop(FIRST_TICK_DELAY_MS)
         }
     }
 
@@ -334,11 +366,13 @@ class SkipAdService : AccessibilityService() {
 
     // ------------------------------------------------------------------ 扫描循环
 
-    private fun startScanLoop() {
+    private fun startScanLoop(initialDelayMs: Long = 0L) {
         if (scanning) return
         scanning = true
         main.removeCallbacks(scanLoop)
-        main.post(scanLoop)
+        // 窗口刚切过来时先让过渡动画跑完：MIUI/HyperOS 的入场动画会把无障碍
+        // 报出来的节点坐标整体缩放/平移，这一拍扫到的坐标点击必然落空。
+        main.postDelayed(scanLoop, initialDelayMs)
     }
 
     private fun stopScan() {
@@ -354,13 +388,18 @@ class SkipAdService : AccessibilityService() {
                 scanning = false
                 val p = activePkg
                 if (p != null && !hitOnce && tickCount > 8 && sawAdPage) {
-                    FailLog.record(this@SkipAdService, p, "确实是广告页，但没认出来")
+                    FailLog.record(
+                        this@SkipAdService, p,
+                        "判定为广告页但没命中（最高分 $maxScoreSeen「${maxLabelSeen.ifEmpty { "无候选" }}」）"
+                    )
                     DebugLog.add("FAIL", "$p 判定为广告页仍未命中，已记录")
                 }
                 DebugLog.add(
                     "SCAN",
-                    "窗口结束 pkg=$p 扫描${tickCount}次 命中=$hitOnce 空root=$nullRootCount"
+                    "窗口结束 pkg=$p 扫描${tickCount}次 命中=$hitOnce 空root=$nullRootCount " +
+                            "最高分=$maxScoreSeen「$maxLabelSeen」"
                 )
+                flushDiag("窗口结束，命中=$hitOnce 扫描${tickCount}次")
                 return
             }
             runCatching { tick(started) }
@@ -410,9 +449,13 @@ class SkipAdService : AccessibilityService() {
         var totalVisited = 0
 
         val looseGeo = autoTier >= 2
+        val lId = learnedRule?.idName
+        val lLabel = learnedRule?.label
         for (root in roots) {
             val res = runCatching {
-                Detector.scan(root, screenW, screenH, minScore, 90L, pkg, looseGeo)
+                Detector.scan(
+                    root, screenW, screenH, minScore, 90L, pkg, looseGeo, lId, lLabel
+                )
             }.getOrElse {
                 Detector.ScanResult(null, emptyList(), 0, 0L, false, false, "")
             }
@@ -425,15 +468,24 @@ class SkipAdService : AccessibilityService() {
             if (b != null && (best == null || b.score > best.score)) best = b
         }
 
-        if (bestResult != null && tickCount % 15 == 1) {
+        if (bestResult != null) {
             val t = bestResult.top[0]
-            DebugLog.add(
-                "HIT",
-                "最高分 ${t.score}/$minScore 「${t.label}」 id=${t.idName.ifEmpty { "—" }}"
-            )
+            if (t.score > maxScoreSeen) {
+                maxScoreSeen = t.score
+                maxLabelSeen = t.label
+            }
+            if (tickCount <= 2 || tickCount % 15 == 1) {
+                DebugLog.add(
+                    "HIT",
+                    "最高分 ${t.score}/$minScore 「${t.label}」 id=${t.idName.ifEmpty { "—" }}" +
+                            if (t.learned) "（记忆规则）" else ""
+                )
+            }
         }
 
         if (bestResult?.adPage == true) sawAdPage = true
+
+        captureDiag(roots, bestResult)
 
         if (bestResult != null || tickCount == 10) {
             snapshotPkg = pkg
@@ -465,6 +517,7 @@ class SkipAdService : AccessibilityService() {
 
         val ok = clickCandidate(hit)
         if (ok) {
+            if (diagPkg == pkg) diagHitNote = "命中「${hit.label}」score=${hit.score}"
             hitOnce = true
             lastHitSig = sig
             lastHitAt = now
@@ -477,13 +530,64 @@ class SkipAdService : AccessibilityService() {
             DebugLog.add(
                 "CLICK",
                 "已点击 pkg=$pkg 分数=${hit.score} 文案=「${hit.label}」 " +
+                        (if (hit.learned) "记忆规则 " else "") +
                         "rect=[${hit.rect.left},${hit.rect.top},${hit.rect.right},${hit.rect.bottom}] 屏幕=${screenW}x$screenH"
             )
+            if (Prefs.learn(this)) scheduleLearn(pkg, hit)
             if (Prefs.toast(this)) showSkipBubble()
         } else {
             FailLog.record(this, pkg, "跳过按钮点不动")
             DebugLog.add("CLICK", "点击失败（既不可无障碍点击，也没有手势权限）")
         }
+    }
+
+    /**
+     * 点击之后 1.2 秒回头看：按钮真的消失了才算「这条规则有效」。
+     *
+     * 不校验就会把误点、点不动、点了没反应的情况一起学成永久规则，
+     * 以后每次进这个应用都第一时间去点那个错误的位置——比不学习更糟。
+     */
+    private fun scheduleLearn(pkg: String, cand: Detector.Candidate) {
+        if (cand.idName.isEmpty() && cand.label.isEmpty()) return
+        // 只学「本来就有语义证据」的命中：弱证据（裸数字 / ×）本来就要靠广告页判定兜着，
+        // 学成规则之后会在主界面上乱点（自测页 bare 用例踩过这个坑）。
+        // 没有 id 的规则还要求文案本身像跳过键，避免把「5」这种数字学进去。
+        if (cand.tier == Detector.Tier.WEAK) {
+            DebugLog.add("LEARN", "弱证据命中不记入记忆")
+            return
+        }
+        if (cand.idName.isEmpty() && !looksLikeSkipLabel(cand.label)) {
+            DebugLog.add("LEARN", "文案「${cand.label}」不像跳过键，不记入记忆")
+            return
+        }
+        val relX = if (screenW > 0) cand.rect.centerX().toFloat() / screenW else -1f
+        val relY = if (screenH > 0) cand.rect.centerY().toFloat() / screenH else -1f
+        val idName = cand.idName
+        val label = cand.label
+        val node = cand.node
+        // 判断「广告页真的走了没有」不能只看节点：升级版的窗口里，已经 detach 的
+        // 节点 refresh() 之后照样可能报 visible=true。所以同时看窗口有没有换。
+        val pkgAtClick = pkg
+        val classAtClick = activeClass
+        val token = ++learnToken
+
+        main.postDelayed({
+            if (token != learnToken) return@postDelayed
+            val stillThere = runCatching {
+                node.refresh() && node.isVisibleToUser
+            }.getOrDefault(false)
+            val pageChanged = activePkg != pkgAtClick || activeClass != classAtClick
+            if (stillThere && !pageChanged) {
+                DebugLog.add("LEARN", "「$label」点击后仍在，本次不记入记忆")
+                return@postDelayed
+            }
+            Learned.record(this, pkg, idName, label, relX, relY)
+            learnedRule = Learned.get(this, pkg)
+            DebugLog.add(
+                "LEARN",
+                "已记住 $pkg 的 ${learnedRule?.title() ?: label}，累计 ${learnedRule?.hits ?: 1} 次"
+            )
+        }, LEARN_VERIFY_MS)
     }
 
     /** 收集活动窗口 + 所有可交互窗口的根节点，跳过系统壳窗口。 */
@@ -579,33 +683,128 @@ class SkipAdService : AccessibilityService() {
     private fun clickCandidate(hit: Detector.Candidate): Boolean {
         // 上一次无障碍点击没生效 → 这次直接走坐标手势
         if (forceGesture) {
-            return gestureTap(hit.rect.exactCenterX(), hit.rect.exactCenterY())
+            return gestureFallback(hit)
         }
 
         var cur: AccessibilityNodeInfo? = hit.node
         var depth = 0
-        while (cur != null && depth <= 4) {
-            if (cur.isClickable && cur.isEnabled) {
-                val done = runCatching {
-                    cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                }.getOrDefault(false)
-                if (done) return true
-                break
-            }
+        // 不再要求 isClickable：不少广告 SDK 的跳过控件用 onTouch 处理，
+        // 但 WebView / 自定义 View 覆盖了 performAccessibilityAction，直接试一次往往就成。
+        while (cur != null && depth <= 6) {
+            val done = runCatching {
+                cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }.getOrDefault(false)
+            if (done) return true
+            if (depth > 0 && cur.isClickable) break
             cur = cur.parent
             depth++
         }
+        return gestureFallback(hit)
+    }
+
+    /**
+     * 坐标兜底。能力位缺失的机器上 dispatchGesture 会返回 true 但手势被系统吞掉，
+     * 所以不靠能力位判断，而是靠回调：一旦收到 onCancelled 就把兜底标记为不可用。
+     */
+    private fun gestureFallback(hit: Detector.Candidate): Boolean {
         if (!Prefs.gesture(this)) return false
-        return gestureTap(hit.rect.exactCenterX(), hit.rect.exactCenterY())
+        if (gestureBroken) return false
+        return gestureTap(freshCenterX(hit), freshCenterY(hit))
+    }
+
+    /**
+     * 坐标点击前重新取一次边界。
+     *
+     * 判定那一步可能发生在窗口入场动画中间（MIUI 的缩放动画会把整棵树的 bounds
+     * 缩到屏幕中央），用那一刻存下来的 rect 去点必然点偏。这里现取现用，
+     * 拿不到就退回候选自己记的坐标。
+     */
+    private fun freshCenterX(hit: Detector.Candidate): Float {
+        val r = Rect()
+        return runCatching {
+            hit.node.getBoundsInScreen(r)
+            if (r.width() > 0) r.exactCenterX() else hit.rect.exactCenterX()
+        }.getOrDefault(hit.rect.exactCenterX())
+    }
+
+    private fun freshCenterY(hit: Detector.Candidate): Float {
+        val r = Rect()
+        return runCatching {
+            hit.node.getBoundsInScreen(r)
+            if (r.height() > 0) r.exactCenterY() else hit.rect.exactCenterY()
+        }.getOrDefault(hit.rect.exactCenterY())
     }
 
     private fun gestureTap(x: Float, y: Float): Boolean {
+        // 兜底路径最后一道保险：抓到什么坐标都先夹进屏幕，
+        // 免得某一拍坐标越界直接把点击甩到屏幕外面去。
+        val cx = x.coerceIn(1f, maxOf(1f, screenW - 1f))
+        val cy = y.coerceIn(1f, maxOf(1f, screenH - 1f))
+        if (cx != x || cy != y) {
+            DebugLog.add("CLICK", "坐标越界已夹紧 ($x,$y) -> ($cx,$cy)")
+        }
         return runCatching {
-            val path = Path().apply { moveTo(x, y) }
+            val path = Path().apply { moveTo(cx, cy) }
             val stroke = GestureDescription.StrokeDescription(path, 0L, 50L)
             val gesture = GestureDescription.Builder().addStroke(stroke).build()
-            dispatchGesture(gesture, null, null)
+            val caps = serviceInfo?.capabilities ?: 0
+            val ok = dispatchGesture(gesture, object : GestureResultCallback() {
+                override fun onCompleted(g: GestureDescription?) {
+                    DebugLog.add("GEST", "手势已送达 ($cx,$cy)")
+                }
+
+                override fun onCancelled(g: GestureDescription?) {
+                    gestureBroken = true
+                    DebugLog.add("GEST", "手势被系统取消（能力位 $caps），坐标兜底停用")
+                }
+            }, null)
+            if (!ok) DebugLog.add("GEST", "dispatchGesture 直接返回 false")
+            ok
         }.getOrDefault(false)
+    }
+
+    // ------------------------------------------------------------------ 识别现场录制
+
+    private fun startDiag(pkg: String) {
+        diagSamples.clear()
+        diagTick = 0
+        diagHitNote = ""
+        diagPkg = if (Prefs.diag(this) && pkg != packageName) pkg else null
+    }
+
+    /** 每个窗口只留 12 帧，够看清「广告页 → 主界面」的变化，又不至于写爆存储。 */
+    private fun captureDiag(roots: List<AccessibilityNodeInfo>, result: Detector.ScanResult?) {
+        val pkg = diagPkg ?: return
+        if (diagSamples.size >= 12) return
+        if (diagTick % 3 != 0) {
+            diagTick++
+            return
+        }
+        diagTick++
+        val root = roots.firstOrNull() ?: return
+        val head = buildString {
+            append("#").append(diagSamples.size + 1)
+            append(" tick=").append(tickCount)
+            append(" 阈值=").append(Prefs.effectiveMinScore(this@SkipAdService))
+            if (result != null) {
+                append(" 判定=").append(if (result.adPage) "广告页" else "非广告页")
+                append(" 候选=").append(result.top.size)
+                append(" 越好界=").append(result.offscreen)
+            }
+            append('\n')
+        }
+        diagSamples.add(head + DiagDump.describe(root, screenW, screenH))
+    }
+
+    private fun flushDiag(note: String) {
+        val pkg = diagPkg ?: return
+        diagPkg = null
+        if (diagSamples.isEmpty()) return
+        val name = DiagDump.save(this, pkg, diagSamples, "${note}｜$diagHitNote")
+        diagSamples.clear()
+        if (name != null) {
+            DebugLog.add("DIAG", "现场已保存 $name")
+        }
     }
 
     // ------------------------------------------------------------------ 诊断报告
@@ -716,7 +915,8 @@ class SkipAdService : AccessibilityService() {
         return sb.toString()
     }
 
-    /** 把一次扫描结果渲染成可读文本，同时用于快照和实时报告。 */    private fun buildSnapshotText(pkg: String, r: Detector.ScanResult): String {
+    /** 把一次扫描结果渲染成可读文本，同时用于快照和实时报告。 */
+    private fun buildSnapshotText(pkg: String, r: Detector.ScanResult): String {
         val sb = StringBuilder()
         val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
         sb.append("目标应用：").append(pkg).append("（").append(appLabel(pkg)).append("）\n")
@@ -725,6 +925,9 @@ class SkipAdService : AccessibilityService() {
         sb.append("   阈值：").append(Prefs.effectiveMinScore(this))
         if (Prefs.loose(this)) sb.append("（宽松）")
         sb.append("\n")
+        learnedRule?.let {
+            sb.append("记忆规则：").append(it.title()).append("（累计 ").append(it.hits).append(" 次）\n")
+        }
         sb.append(r.summary()).append("\n\n")
 
         if (r.top.isEmpty()) {
@@ -886,6 +1089,14 @@ class SkipAdService : AccessibilityService() {
         val pm = packageManager
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     }.getOrDefault(pkg)
+
+    private fun looksLikeSkipLabel(s: String): Boolean {
+        val t = s.trim()
+        if (t.isEmpty()) return false
+        if (t.contains("跳过") || t.contains("跳過") || t.contains("关闭") || t.contains("關閉")) return true
+        if (t.lowercase(Locale.ROOT).contains("skip")) return true
+        return t == "×" || t == "✕"
+    }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 

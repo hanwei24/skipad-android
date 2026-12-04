@@ -28,10 +28,13 @@ class MainAdapter(
         fun onToastChanged(enabled: Boolean)
         fun onLooseChanged(enabled: Boolean)
         fun onAggressiveChanged(enabled: Boolean)
+        fun onLearnChanged(enabled: Boolean)
+        fun onDiagChanged(enabled: Boolean)
         fun onThemeChanged(mode: Int)
         fun onScanNow()
         fun onShowLogs()
         fun onShowFails()
+        fun onShowLearned()
         fun onSelfTest()
         fun onDeviceCheck()
         fun onOnboarding()
@@ -94,6 +97,15 @@ class MainAdapter(
             b.btnSelfTest.setOnClickListener { callbacks.onSelfTest() }
             b.btnDeviceCheck.setOnClickListener { callbacks.onDeviceCheck() }
             b.btnOnboarding.setOnClickListener { callbacks.onOnboarding() }
+            b.btnLearned.setOnClickListener { callbacks.onShowLearned() }
+            b.btnLearned.text = b.root.context.getString(
+                R.string.learned_rules
+            ) + " · ${Learned.all(b.root.context).size} 个应用"
+
+            // 现场录制是排查工具，只给调试版露出来
+            val isDev = b.root.context.packageName.endsWith(".dev")
+            b.rowDiag.visibility = if (isDev) android.view.View.VISIBLE else android.view.View.GONE
+            if (isDev) bindSwitch(b.swDiag, Prefs.diag(b.root.context)) { callbacks.onDiagChanged(it) }
             b.tvLastLog.text = DebugLog.latest()
 
             b.tgTheme.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -181,6 +193,7 @@ class MainAdapter(
         bindSwitch(b.swGesture, Prefs.gesture(ctx)) { callbacks.onGestureChanged(it) }
         bindSwitch(b.swLoose, Prefs.loose(ctx)) { callbacks.onLooseChanged(it) }
         bindSwitch(b.swAggressive, Prefs.aggressive(ctx)) { callbacks.onAggressiveChanged(it) }
+        bindSwitch(b.swLearn, Prefs.learn(ctx)) { callbacks.onLearnChanged(it) }
 
         // 主题（注意：这里不能 clearOnButtonCheckedListeners，否则会把
         // onBindViewHolder 里挂的回调一起清掉；重复 check 由 onThemeChanged 幂等挡掉）

@@ -33,10 +33,27 @@ class AdTestActivity : AppCompatActivity() {
         setupAdPage()
     }
 
+    /**
+     * 全屏触摸探针：不管点在哪都记一行。
+     * 用来验证「手势点击到底有没有真的落到屏幕上」——视频层广告只能靠它。
+     *
+     *   adb shell am start -n <包名>/.AdTestActivity --ez anytap true
+     */
+    private fun installAnyTapProbe() {
+        val root = findViewById<android.view.View>(android.R.id.content) ?: return
+        root.setOnTouchListener { _, e ->
+            if (e.action == MotionEvent.ACTION_UP) {
+                DebugLog.add("ANYTAP", "收到触摸 x=${e.rawX.toInt()} y=${e.rawY.toInt()}（手势链路可达）")
+            }
+            false
+        }
+    }
+
     // ------------------------------------------------------------------ 普通应用界面
 
     private fun setupPlainPage() {
         setContentView(R.layout.activity_plain)
+        if (intent.getBooleanExtra("anytap", false)) installAnyTapProbe()
 
         bindMisclick(R.id.tvTopLeft, "左上角数字 7")
         bindMisclick(R.id.tvTopRight, "右上角数字 5")
@@ -78,6 +95,8 @@ class AdTestActivity : AppCompatActivity() {
         val root = findViewById<FrameLayout>(R.id.adRoot)
         val skip = findViewById<TextView>(R.id.tvSkip)
         skip.text = label
+
+        if (intent.getBooleanExtra("anytap", false)) installAnyTapProbe()
 
         if (bare) {
             // 去掉页面上的「广告」字样，模拟「只有裸倒计时、页面没有任何类目标记」的场景。

@@ -12,13 +12,14 @@ android {
         applicationId = "com.littlesauce.skipad"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.9.0"
+        versionCode = 11
+        versionName = "1.10.0"
     }
 
     /**
-     * clean：纯净版，不含任何测试页，日常使用
-     * dev  ：调试版，带「广告靶子」自测页，包名多一�?.dev 后缀，可与纯净版共�?     */
+     * clean：纯净版，不含任何测试项，日常使用
+     * dev  ：调试版，带「广告靶子」自测页，包名多一个 .dev 后缀，可与纯净版共存
+     */
     flavorDimensions += "edition"
     productFlavors {
         create("clean") {
@@ -39,7 +40,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // �?debug 签名，方便直接产出可安装�?apk
+            // 用 debug 签名，方便直接产出可安装的 apk
             signingConfig = signingConfigs.getByName("debug")
         }
         debug {

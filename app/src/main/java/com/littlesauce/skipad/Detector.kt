@@ -24,6 +24,16 @@ import java.util.Locale
  *
  * 页面判定同样是有据可依的：页面上出现「广告」字样、出现「跳过」字样、
  * 或者「一张接近全屏的大图 + 极少量可交互元素」。
+ *
+ * v1.10.0 补了两件事：
+ *
+ *  1) **按应用记忆**：同一个应用成功跳过一次之后，Learned 会记住那个控件的
+ *     viewId / 文案。下次再进来，命中指纹的节点直接按 STRONG 处理，不用等
+ *     三档放宽，也不用等页面判定。
+ *
+ *  2) **越界节点丢弃**：MIUI / HyperOS 的窗口入场动画期间（缩放 + 位移），
+ *     无障碍报出来的 bounds 会整块落到屏幕外（实测 x 能报到 2700，屏幕才 1440）。
+ *     这种坐标一旦拿去点击就是点空气，所以判定前先按屏幕边界过滤掉。
  */
 object Detector {
 
@@ -39,7 +49,9 @@ object Detector {
         val idName: String,
         val reason: String,
         /** 仅凭 viewId 猜出来的候选，必须额外要求整页是广告页才可信。 */
-        val needsAdPage: Boolean = false
+        val needsAdPage: Boolean = false,
+        /** 来自「按应用记忆」的命中。 */
+        val learned: Boolean = false
     )
 
     class ScanResult(
@@ -49,7 +61,9 @@ object Detector {
         val elapsedMs: Long,
         val timedOut: Boolean,
         val adPage: Boolean,
-        val adSignals: String
+        val adSignals: String,
+        /** 本轮因为坐标落在屏幕外被丢弃的节点数（窗口动画期间常见）。 */
+        val offscreen: Int = 0
     ) {
         fun summary(): String {
             val sb = StringBuilder()
@@ -57,6 +71,7 @@ object Detector {
             if (timedOut) sb.append("（预算耗尽）")
             sb.append(if (adPage) " / 判定为广告页" else " / 非广告页")
             if (adSignals.isNotEmpty()) sb.append("（").append(adSignals).append("）")
+            if (offscreen > 0) sb.append(" / 越界节点 ").append(offscreen).append(" 个已忽略")
             return sb.toString()
         }
     }
@@ -84,14 +99,26 @@ object Detector {
         Regex("^跳过\\s*\\d+\\s*[sS秒]?$"),
         Regex("^跳过\\s*广告\\s*\\d*\\s*[sS秒]?$"),
         Regex("^跳过\\s*[|｜].*$"),
-        Regex("^\\d+\\s*[sS秒]?\\s*[|｜]\\s*跳过.*$")
+        Regex("^\\d+\\s*[sS秒]?\\s*[|｜]\\s*跳过.*$"),
+        // v1.10.0：各家 SDK 的花式写法
+        Regex("^\\d+\\s*[sS秒]\\s*后?\\s*跳过.*$"),          // 3秒后跳过 / 3s后跳过
+        Regex("^\\d+\\s*[sS秒]?\\s*跳过.*$"),                 // 3 跳过 / 3s跳过
+        Regex("^跳过\\s*[·.、]?\\s*\\d+\\s*[sS秒]?.*$"),      // 跳过·3
+        Regex("^点击\\s*跳过.*$"),
+        Regex("^跳過$"),
+        Regex("^跳過廣告$"),
+        Regex("^跳過\\s*\\d+\\s*[sS秒]?$"),
+        Regex("^\\d+\\s*[sS秒]\\s*後?\\s*跳過.*$")
     )
 
     private val STRONG_EN = listOf(
         Regex("^skip$", RegexOption.IGNORE_CASE),
         Regex("^skip\\s*ads?$", RegexOption.IGNORE_CASE),
         Regex("^skip\\s*\\d+\\s*s?$", RegexOption.IGNORE_CASE),
-        Regex("^skip\\s*ads?\\s*\\d+\\s*s?$", RegexOption.IGNORE_CASE)
+        Regex("^skip\\s*ads?\\s*\\d+\\s*s?$", RegexOption.IGNORE_CASE),
+        Regex("^skip\\s*advert(isement)?$", RegexOption.IGNORE_CASE),
+        Regex("^\\d+\\s*s\\s*skip$", RegexOption.IGNORE_CASE),
+        Regex("^skip\\s*in\\s*\\d+\\s*s?$", RegexOption.IGNORE_CASE)
     )
 
     /** 弱证据：裸倒计时、纯关闭符号。 */
@@ -108,12 +135,35 @@ object Detector {
     )
 
     private val ID_HINTS = arrayOf(
-        "skip", "splash_close", "ad_skip", "skip_ad", "close_ad", "ad_close", "tt_splash"
+        "skip", "splash_close", "ad_skip", "skip_ad", "close_ad", "ad_close", "tt_splash",
+        // v1.10.0：常见 SDK / 自研实现的控件名
+        "skip_view", "skip_btn", "skip_text", "skipbtn", "splash_skip", "ad_skip_view",
+        "tt_splash_skip", "ksad_skip", "gdt_skip", "bd_skip", "jump_btn", "jumpview",
+        "tv_skip", "iv_skip", "img_skip", "btn_skip", "ad_skip_container"
     )
 
     /** 弱证据的佐证 id。 */
     private val WEAK_ID_HINTS = arrayOf(
-        "skip", "countdown", "count_down", "timer", "splash", "close_ad", "ad_close"
+        "skip", "countdown", "count_down", "timer", "splash", "close_ad", "ad_close",
+        "iv_close", "btn_close", "img_close", "close_btn", "ad_close_view"
+    )
+
+    /**
+     * 「自证」id：这些命名本身就说明它是开屏广告的跳过/关闭控件。
+     *
+     * 词表来自对真机 APK 资源表的挖掘（aapt2 dump resources），覆盖常见广告 SDK：
+     *   Kuaishou  ksad_skip_view_skip / ksad_skip_icon / ksad_splash_circle_skip_right_view
+     *   Baidu     tobil_splash_skip_ll / tobil_splash_skip_text / sdm_myoffer_splash_skip
+     *   Tencent   ms_skipView / ms_instream_skip / nad_skip_view
+     *   其他      ptgSkipLayout / ptgSplashSkipFl / lv_skip_text_view
+     *
+     * 命中这些 id 时不再要求「整页判定为广告页」——id 本身就是证据。
+     */
+    private val STRONG_ID_HINTS = arrayOf(
+        "skip_view", "skip_icon", "skip_btn", "skipbtn", "skip_text", "skipview",
+        "splash_skip", "ksad_skip", "tobil_splash_skip", "sdm_myoffer_splash_skip",
+        "nad_skip", "ms_skip", "ptgskip", "btn_skip", "tv_skip", "iv_skip", "img_skip",
+        "jump_btn"
     )
 
     // ------------------------------------------------------------------ 对外入口
@@ -124,8 +174,12 @@ object Detector {
         screenH: Int,
         minScore: Int = HINT_PASS,
         targetPkg: String? = null,
-        looseGeometry: Boolean = false
-    ): Candidate? = scan(root, screenW, screenH, minScore, BUDGET_MS, targetPkg, looseGeometry).best
+        looseGeometry: Boolean = false,
+        learnedId: String? = null,
+        learnedLabel: String? = null
+    ): Candidate? = scan(
+        root, screenW, screenH, minScore, BUDGET_MS, targetPkg, looseGeometry, learnedId, learnedLabel
+    ).best
 
     fun scan(
         root: AccessibilityNodeInfo,
@@ -134,13 +188,17 @@ object Detector {
         minScore: Int = HINT_PASS,
         budgetMs: Long = BUDGET_MS,
         targetPkg: String? = null,
-        looseGeometry: Boolean = false
+        looseGeometry: Boolean = false,
+        learnedId: String? = null,
+        learnedLabel: String? = null
     ): ScanResult {
         if (screenW <= 0 || screenH <= 0) {
             return ScanResult(null, emptyList(), 0, 0L, false, false, "")
         }
         val ctx = Ctx(screenW, screenH, budgetMs, looseGeometry)
         ctx.targetPkg = targetPkg
+        ctx.learnedId = learnedId?.lowercase(Locale.ROOT)
+        ctx.learnedLabel = learnedLabel
         ctx.rootPkg = try {
             root.packageName?.toString()
         } catch (t: Throwable) {
@@ -164,7 +222,8 @@ object Detector {
             elapsedMs = SystemClock.uptimeMillis() - ctx.startAt,
             timedOut = ctx.timedOut,
             adPage = adPage,
-            adSignals = ctx.adSignals()
+            adSignals = ctx.adSignals(),
+            offscreen = ctx.offscreen
         )
     }
 
@@ -187,12 +246,18 @@ object Detector {
         // 页面级特征
         var hasAdLabel = false
         var hasSkipWord = false
+        var hasCountdownText = false
         var interactiveCount = 0
         var maxImageArea = 0L
         var textNodeCount = 0
 
         var rootPkg: String? = null
         var targetPkg: String? = null
+
+        // 按应用记忆：本应用上次成功跳过的控件的 viewId / 文案
+        var learnedId: String? = null
+        var learnedLabel: String? = null
+        var offscreen = 0
 
         fun fromTargetWindow(): Boolean =
             targetPkg == null || rootPkg == null || rootPkg == targetPkg
@@ -212,6 +277,14 @@ object Detector {
             val screenArea = w.toLong() * h
             if (maxImageArea > screenArea * 0.45 && interactiveCount <= 8) return true
             if (interactiveCount <= 3 && textNodeCount <= 8 && maxImageArea > screenArea * 0.25) return true
+            // v1.10.0：纯图片广告经常读不到大图（自绘 / 贴图），但角落会留一个倒计时数字。
+            // 「页面极简 + 角落有倒计时 + 仍有大图元素」才当广告页；少了大图这一条，
+            // 普通应用的角落数字就会被误判成广告倒计时（自测页 bare 用例就是这样）。
+            if (hasCountdownText && maxImageArea > screenArea * 0.25 &&
+                textNodeCount <= 10 && interactiveCount <= 10
+            ) {
+                return true
+            }
             return false
         }
 
@@ -219,6 +292,7 @@ object Detector {
             val s = ArrayList<String>(4)
             if (hasAdLabel) s.add("有广告字样")
             if (hasSkipWord) s.add("有跳过字样")
+            if (hasCountdownText) s.add("有倒计时")
             if (maxImageArea > w.toLong() * h * 0.45) s.add("全屏大图")
             s.add("可交互${interactiveCount}")
             return s.joinToString("+")
@@ -286,6 +360,13 @@ object Detector {
         node.getBoundsInScreen(r)
         if (r.width() <= 0 || r.height() <= 0) return
 
+        // 窗口入场动画期间，节点坐标可能整块跑到屏幕外（实测 x 报到 2700，屏幕才 1440）。
+        // 这种坐标拿去点就是点空气，直接丢弃、等下一拍重扫。
+        if (isOffscreen(r, ctx.w, ctx.h)) {
+            ctx.offscreen++
+            return
+        }
+
         val area = r.width().toLong() * r.height().toLong()
         val screenArea = ctx.w.toLong() * ctx.h.toLong()
         if (area > screenArea * 0.40) return          // 整屏容器
@@ -306,6 +387,7 @@ object Detector {
             ctx.hasAdLabel = true
         }
         if (text.contains("跳过") || desc.contains("跳过")) ctx.hasSkipWord = true
+        if (text.isNotEmpty() && RE_COUNTDOWN.matches(text)) ctx.hasCountdownText = true
 
         // ---------- 位置：仅用于排序与弱证据门槛 ----------
         // looseGeometry（自动降级到第三档时启用）：平板上元素通常更靠内，
@@ -332,6 +414,19 @@ object Detector {
         }
         val lower = label.lowercase(Locale.ROOT)
         if (NEGATIVE_WORDS.any { lower.contains(it) }) return
+
+        // ---------- 按应用记忆：直接给 STRONG ----------
+        // 同一个应用上次成功跳过的那个控件，这次还是它——不需要位置、不需要页面判定。
+        // 仍然要求「是个小控件、不是容器」，避免记住的 id 恰好在主界面上复用时误点。
+        if (matchesLearned(text, id, ctx) && smallControl && node.childCount <= 1) {
+            var s = 95
+            if (node.isClickable) s += 5
+            if (inCorner) s += 3
+            ctx.strong.add(
+                Candidate(node, Tier.STRONG, s, Rect(r), label, id, "按应用记忆命中", learned = true)
+            )
+            return
+        }
 
         // ---------- 分级 ----------
 
@@ -364,7 +459,12 @@ object Detector {
                 if (hintReason.isEmpty()) hintReason = "描述含倒计时"
             }
         }
-        if (id.isNotEmpty() && ID_HINTS.any { id.contains(it) }) {
+        if (id.isNotEmpty() && STRONG_ID_HINTS.any { id.contains(it) }) {
+            hintScore += 46
+            semanticEvidence = true
+            idEvidence = true
+            hintReason = "id 自证 ${STRONG_ID_HINTS.first { id.contains(it) }}"
+        } else if (id.isNotEmpty() && ID_HINTS.any { id.contains(it) }) {
             hintScore += 36
             idEvidence = true
             if (hintReason.isEmpty()) hintReason = "id 含 ${ID_HINTS.first { id.contains(it) }}"
@@ -394,7 +494,7 @@ object Detector {
         // Tier WEAK：裸数字 / × / 关闭 —— 三重条件缺一不可
         val isCountdown = text.isNotEmpty() && RE_COUNTDOWN.matches(text)
         val isCloseSymbol = text == "×" || text == "✕" || text == "X" || text == "x" ||
-                lower == "close"
+                lower == "close" || text == "关闭"
         if (!isCountdown && !isCloseSymbol) return
 
         if (!inCorner) return                                  // 条件①：必须在四角
@@ -450,6 +550,38 @@ object Detector {
     }
 
     // ------------------------------------------------------------------ 文本判定
+
+    /** 节点几乎整块落在屏幕外：只可能是动画中间态或坐标系错位，不能点。 */
+    private fun isOffscreen(r: Rect, w: Int, h: Int): Boolean {
+        val mx = w * 0.02f
+        val my = h * 0.02f
+        return r.right > w + mx || r.bottom > h + my || r.left < -mx || r.top < -my
+    }
+
+    /**
+     * 是否命中该应用的历史规则。
+     *
+     * 规则里带了 viewId 就只认 viewId —— 退回文案比对会把主界面上的同文案控件
+     * 也当成跳过键（实测：自测页记住的「5」把普通页面右上角的「5」点了）。
+     * 只有「当初就是靠文案学到的」规则才比文案，而且文案本身必须像跳过键。
+     */
+    private fun matchesLearned(text: String, id: String, ctx: Ctx): Boolean {
+        val lid = ctx.learnedId
+        if (!lid.isNullOrEmpty()) return id.isNotEmpty() && id == lid
+        val ll = ctx.learnedLabel
+        if (ll.isNullOrEmpty() || text.isEmpty() || text != ll) return false
+        return looksLikeSkipLabel(text)
+    }
+
+    /** 文案本身是否像「跳过 / 关闭」这类可学的目标（裸数字只在有 id 时才会被记住）。 */
+    private fun looksLikeSkipLabel(s: String): Boolean {
+        val t = s.trim()
+        if (t.isEmpty()) return false
+        if (t.contains("跳过") || t.contains("跳過") || t.contains("关闭") || t.contains("關閉")) return true
+        if (t.lowercase(Locale.ROOT).contains("skip")) return true
+        if (t == "×" || t == "✕") return true
+        return false
+    }
 
     private fun isStrongText(s: String): Boolean {
         val t = s.trim()
