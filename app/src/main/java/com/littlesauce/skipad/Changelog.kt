@@ -1,4 +1,4 @@
-package com.littlesauce.skipad
+﻿package com.littlesauce.skipad
 
 import android.content.Context
 
@@ -18,6 +18,24 @@ object Changelog {
 
     /** 从新到旧。 */
     val entries: List<Entry> = listOf(
+        Entry(
+            "1.15.2", "2026-12-05",
+            listOf(
+                "修：广告跳过后仍在应用内部按广告位置误点",
+                "盲点门槛收紧：必须整页 0 个可点控件才算开屏空壳（百度网盘首页的 fl_ad_container 不再触发）",
+                "记忆规则只在「小控件 + 四角」才生效，主界面复用同 id 不会乱点",
+                "激进兜底只在真的出现过广告页时才会点",
+                "进入应用主界面 4 秒仍无广告信号就提前收工，不再扫满 10 秒"
+            )
+        ),
+        Entry(
+            "1.15.1", "2026-12-05",
+            listOf(
+                "持续记录升级：每个目标应用窗口都按 350/900/1800/3000/4500ms 落快照，不再只在判定成广告页时记录",
+                "盲点补点：从 3 发扩到 4 发，覆盖到约 4.5 秒（有些广告的跳过键画得晚）",
+                "排查百度网盘 / 知乎 / 百度地图的开屏偶发不跳过"
+            )
+        ),
         Entry(
             "1.15.0", "2026-12-05",
             listOf(
@@ -111,3 +129,4 @@ object Changelog {
         return entries.firstOrNull { it.version == v } ?: entries.first()
     }
 }
+

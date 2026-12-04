@@ -69,7 +69,9 @@ object Detector {
          * 这类广告的跳过按钮常常是自绘或 WebView 层，无障碍树里一个节点都没有，
          * 只能靠机型锚点盲点。
          */
-        val adContainer: Boolean = false
+        val adContainer: Boolean = false,
+        /** 本轮扫到的可交互节点数，用来判断「这是应用主界面」还是「空壳广告页」。 */
+        val interactive: Int = 0
     ) {
         fun summary(): String {
             val sb = StringBuilder()
@@ -217,10 +219,10 @@ object Detector {
         }
         walk(root, 0, ctx)
 
-        // 广告容器只有在「整页很空」时才算数。
-        // 高德首页常驻一个 fl_splash_container（全屏、id 里带 splash），但它上面
-        // 有一整屏可点组件——那是主界面，不是广告。迅雷的开屏页则只有两个空容器。
-        if (ctx.adContainerRaw && ctx.interactiveCount <= 6 && ctx.textNodeCount <= 6) {
+        // 广告容器只有在「整页几乎什么都没有」时才算数——注意是 0 个可交互节点。
+        // 高德首页常驻 fl_splash_container、百度网盘首页常驻可点的 fl_ad_container，
+        // 但它们上面都有可点组件；只有真正开屏广告那种空壳页才是 0 可点。
+        if (ctx.adContainerRaw && ctx.interactiveCount == 0 && ctx.textNodeCount <= 3) {
             ctx.adContainer = true
         }
 
@@ -242,7 +244,8 @@ object Detector {
             adPage = adPage,
             adSignals = ctx.adSignals(),
             offscreen = ctx.offscreen,
-            adContainer = ctx.adContainer
+            adContainer = ctx.adContainer,
+            interactive = ctx.interactiveCount
         )
     }
 
@@ -458,9 +461,10 @@ object Detector {
         if (NEGATIVE_WORDS.any { lower.contains(it) }) return
 
         // ---------- 按应用记忆：直接给 STRONG ----------
-        // 同一个应用上次成功跳过的那个控件，这次还是它——不需要位置、不需要页面判定。
-        // 仍然要求「是个小控件、不是容器」，避免记住的 id 恰好在主界面上复用时误点。
-        if (matchesLearned(text, id, ctx) && smallControl && node.childCount <= 1) {
+        // 同一个应用上次成功跳过的那个控件，这次还是它——不需要等广告页判定。
+        // 但仍然要求「小控件 + 在四角 + 不是容器」：应用主界面上复用同一个 id 时，
+        // 位置和体量通常对不上，这道门槛能挡掉大部分误点。
+        if (matchesLearned(text, id, ctx) && smallControl && inCorner && node.childCount <= 1) {
             var s = 95
             if (node.isClickable) s += 5
             if (inCorner) s += 3

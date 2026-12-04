@@ -56,6 +56,10 @@ class SkipAdService : AccessibilityService() {
         private const val FIRST_TICK_DELAY_MS = 100L
         /** 窗口进入后多久算「动画结束、bounds 可信」。 */
         private const val STABLE_WINDOW_MS = 450L
+        /** 超过这个时间还没见到任何广告信号、且页面很"满"，就认定是应用主界面，停止扫描。 */
+        private const val MAIN_PAGE_GUARD_MS = 4000L
+        /** 刚跳完广告后，紧接着的那个窗口只扫这么久（防止在应用内部误点）。 */
+        private const val POST_AD_WINDOW_MS = 1200L
         private const val CLICK_COOLDOWN_MS = 1200L
         private const val SAME_TARGET_GUARD_MS = 3000L
         /** 点完之后多久回头确认「按钮真的没了」，确认过了才写进记忆。 */
@@ -201,6 +205,12 @@ class SkipAdService : AccessibilityService() {
     private var maxLabelSeen = ""
     private var maxIdSeen = ""
     private var maxTierSeen = ""
+    /** 本轮窗口已确认是应用主界面，不再被内容变化事件重新拉起扫描。 */
+    private var windowGaveUp = false
+
+    /** 上一次成功跳过的时间与包名：刚跳完紧接着切换的窗口只扫一小会儿，避免在应用内部继续点。 */
+    private var lastSkipPkg: String? = null
+    private var lastSkipAt = 0L
 
     // 最近一次目标应用的识别快照（用户切回跳跳后仍可查看）
     private var snapshotPkg: String? = null
@@ -358,7 +368,7 @@ class SkipAdService : AccessibilityService() {
 
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
                 val pkg = event.packageName?.toString() ?: return
-                if (pkg == activePkg && !scanning && SystemClock.uptimeMillis() < deadline) {
+                if (pkg == activePkg && !scanning && !windowGaveUp && SystemClock.uptimeMillis() < deadline) {
                     startScanLoop()
                 }
             }
@@ -413,9 +423,13 @@ class SkipAdService : AccessibilityService() {
             // 只按包名判断会漏掉「应用内二次跳转看到的插屏/开屏广告」。
             activePkg = pkg
             activeClass = cls
-            val windowMs = Prefs.windowMs(this)
+            // 刚跳过广告后的第一个窗口（通常是广告页 → 应用主页）：只扫 1.2 秒，
+            // 否则会在已经进入的应用界面里继续按广告逻辑找「跳过」并误点。
+            val justSkipped = pkg == lastSkipPkg && SystemClock.uptimeMillis() - lastSkipAt < 3000L
+            val windowMs = if (justSkipped) POST_AD_WINDOW_MS else Prefs.windowMs(this)
             windowStartAt = SystemClock.uptimeMillis()
             deadline = windowStartAt + windowMs
+            if (justSkipped) DebugLog.add("SCAN", "$pkg 刚跳完广告，本轮只扫 ${windowMs}ms")
             lastHitSig = null
             hitOnce = false
             blindFired.fill(false)
@@ -427,6 +441,9 @@ class SkipAdService : AccessibilityService() {
             sawRoot = false
             maxScoreSeen = 0
             maxLabelSeen = ""
+            maxIdSeen = ""
+            maxTierSeen = ""
+            windowGaveUp = false
             autoTier = -1
             pendingVerifyAt = 0L
             lastLabel = null
@@ -437,6 +454,7 @@ class SkipAdService : AccessibilityService() {
             refreshScreenSize()
             learnedRule = if (Prefs.learn(this)) Learned.get(this, pkg) else null
             startScanLoop(FIRST_TICK_DELAY_MS)
+            scheduleSnapshots(pkg)
             learnedRule?.let {
                 DebugLog.add("LEARN", "$pkg 有记忆规则 ${it.title()}，累计 ${it.hits} 次")
             }
@@ -542,6 +560,7 @@ class SkipAdService : AccessibilityService() {
         var bestResult: Detector.ScanResult? = null
         var totalVisited = 0
         var adContainerSeen = false
+        var maxInteractive = 0
 
         val looseGeo = autoTier >= 2
         val lId = learnedRule?.idName
@@ -559,6 +578,7 @@ class SkipAdService : AccessibilityService() {
             }
             totalVisited += res.visited
             if (res.adContainer) adContainerSeen = true
+            if (res.interactive > maxInteractive) maxInteractive = res.interactive
             if (res.top.isNotEmpty()) {
                 val curBest = bestResult?.top?.firstOrNull()?.score ?: -1
                 if (res.top[0].score > curBest) bestResult = res
@@ -597,6 +617,17 @@ class SkipAdService : AccessibilityService() {
                         "best=${best?.let { "${it.tier} ${it.score}「${it.label}」" } ?: "无"} " +
                         "盲点=$smartBlindCount"
             )
+        }
+
+        // 已经确定进的是应用主界面（一堆可点控件、没有任何广告信号），就别再继续扫了：
+        // 否则应用内部一个「跳过 / 关闭」的引导控件、或者记忆规则都可能被误点。
+        if (!hitOnce && !sawAdPage && !sawAdContainer &&
+            now - windowStartAt > MAIN_PAGE_GUARD_MS && maxInteractive >= 12
+        ) {
+            DebugLog.add("SCAN", "$pkg 看起来已是应用主界面（可交互 $maxInteractive），提前结束扫描")
+            windowGaveUp = true
+            scanning = false
+            return
         }
 
         // 盲点后广告真的消失了 → 记住这个应用该用第几发锚点
@@ -658,6 +689,8 @@ class SkipAdService : AccessibilityService() {
 
         val ok = clickCandidate(hit)
         if (ok) {
+            lastSkipPkg = pkg
+            lastSkipAt = now
             diagEvent(
                 "点击「${hit.label}」score=${hit.score} tier=${hit.tier} " +
                         "rect=[${hit.rect.left},${hit.rect.top},${hit.rect.right},${hit.rect.bottom}]"
@@ -813,6 +846,8 @@ class SkipAdService : AccessibilityService() {
      */
     private fun maybeAggressive(now: Long) {
         if (!Prefs.aggressive(this) || hitOnce) return
+        // 只有这一轮确实出现过广告页/广告容器才盲点，否则就是在正常应用界面上乱点
+        if (!sawAdPage && !adContainerNow) return
         val elapsed = now - windowStartAt
         val schedule = longArrayOf(1500L, 2600L, 3800L)
         val anchors = deviceProfile?.anchors() ?: return
@@ -844,7 +879,7 @@ class SkipAdService : AccessibilityService() {
         if (now < smartBlindNextAt) return
         val elapsed = now - windowStartAt
         if (elapsed < STABLE_WINDOW_MS) return
-        if (smartBlindCount >= 3) return
+        if (smartBlindCount >= 4) return
         val anchors = deviceProfile?.anchors() ?: return
 
         // 这个应用以前第几发有效就从第几发开始试（本地自学习，不需要联网）
@@ -852,7 +887,8 @@ class SkipAdService : AccessibilityService() {
         val idx = (startIdx + smartBlindCount) % anchors.size
         val a = anchors[idx]
         smartBlindCount++
-        smartBlindNextAt = now + 1100L
+        // 第一发等 1.1s 看反应，后面每次隔 1.4s 再补；总共 4 发覆盖到约 4.5s
+        smartBlindNextAt = now + if (smartBlindCount == 1) 1100L else 1400L
         pendingBlindIdx = idx
         pendingBlindAt = now
         if (gestureTap(a[0], a[1])) {
@@ -964,6 +1000,37 @@ class SkipAdService : AccessibilityService() {
     // ------------------------------------------------------------------ 识别现场录制
 
     private var lastCaptureAt = 0L
+    private var snapToken = 0
+
+    /**
+     * 持续记录开启时，**每个目标应用的窗口**都按固定时间点落快照，
+     * 不管当时有没有判定成广告页。
+     *
+     * 之所以要这样：百度地图 / 知乎 / 百度网盘的开屏往往只存在 1~3 秒，
+     * 而且经常判不出来（adPage=false、无候选），只落「广告页」会完全抓不到现场。
+     */
+    private fun scheduleSnapshots(pkg: String) {
+        if (!Capture.isActive()) return
+        val token = ++snapToken
+        val times = longArrayOf(350, 900, 1800, 3000, 4500, 6000)
+        for (d in times) {
+            main.postDelayed({
+                if (token != snapToken) return@postDelayed
+                val roots = try {
+                    collectRoots()
+                } catch (t: Throwable) {
+                    return@postDelayed
+                }
+                if (roots.isEmpty()) return@postDelayed
+                Capture.line("TREE", "════ $pkg 第 ${d}ms 快照（${roots.size} 个窗口） ════")
+                roots.forEachIndexed { i, root ->
+                    runCatching {
+                        Capture.line("TREE", "窗口 ${i + 1}/${roots.size}\n" + DiagDump.describe(root, screenW, screenH))
+                    }
+                }
+            }, d)
+        }
+    }
 
     /**
      * 开了「持续记录」时，把广告页/广告容器窗口的**完整树**写进日志文件。
@@ -974,7 +1041,7 @@ class SkipAdService : AccessibilityService() {
     private fun captureAdTree(roots: List<AccessibilityNodeInfo>, note: String) {
         if (!Capture.isActive()) return
         val now = SystemClock.uptimeMillis()
-        if (now - lastCaptureAt < 700L) return
+        if (now - lastCaptureAt < 2500L) return
         lastCaptureAt = now
         Capture.line("TREE", "──────── $note ────────")
         roots.forEachIndexed { i, root ->
