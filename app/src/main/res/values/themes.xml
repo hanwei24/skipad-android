@@ -54,4 +54,16 @@
         <item name="android:letterSpacing">0.06</item>
         <item name="android:textColor">@color/text_tertiary</item>
     </style>
+
+    <!-- 液态玻璃：半透明卡片 + 彩色底光。纯绘制实现，不需要真实背景模糊，
+         代价是每帧多一层半透明合成，滚动/切换页面时 GPU 负载略升。 -->
+    <style name="Theme.SkipAd.Glass" parent="Theme.SkipAd">
+        <item name="android:windowBackground">@drawable/bg_app_glass</item>
+        <item name="materialCardViewStyle">@style/Widget.SkipAd.Card.Glass</item>
+    </style>
+
+    <style name="Widget.SkipAd.Card.Glass" parent="Widget.SkipAd.Card">
+        <item name="cardBackgroundColor">@color/glass_card</item>
+        <item name="strokeColor">@color/glass_border</item>
+    </style>
 </resources>

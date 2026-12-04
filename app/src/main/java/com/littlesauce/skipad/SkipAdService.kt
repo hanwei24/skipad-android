@@ -271,6 +271,7 @@ class SkipAdService : AccessibilityService() {
         launchers = resolveLaunchers()
         refreshScreenSize()
         Prefs.initDefaults(this)
+        Prefs.migrateForFlavor(this)
         // 记忆规则换过一次判定口径：老规则里有「只有 viewId 没有文案」的猜测，清一次
         if (Prefs.learnedSchema(this) < 2) {
             Learned.clear(this)

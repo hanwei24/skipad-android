@@ -274,6 +274,48 @@
                     android:text="@string/theme_dark"
                     android:textSize="12sp" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
+            <TextView
+                style="@style/TextAppearance.SkipAd.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/style_title" />
+
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/tgStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnStyleNormal"
+                    style="@style/Widget.SkipAd.Button.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:text="@string/style_normal"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnStyleGlass"
+                    style="@style/Widget.SkipAd.Button.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:text="@string/style_glass"
+                    android:textSize="12sp" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/style_hint"
+                android:textColor="@color/text_tertiary"
+                android:textSize="11sp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

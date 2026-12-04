@@ -12,6 +12,33 @@ Android 15（API 35）优先、向下兼容到 Android 8.0 的开屏广告快速
 
 ## 更新记录
 
+### v1.18.0（液态玻璃界面 + 正式版关闭日志类功能）
+
+**1. 两套界面风格，用户自选**
+
+外观卡里新增「界面风格」：
+
+| 选项 | 实现 | 资源开销 |
+|---|---|---|
+| 普通界面 | 纯色卡片（24dp 圆角 + 1dp 描边） | 零额外开销，低端机首选 |
+| 液态玻璃 | 半透明卡片（`glass_card`）+ 彩色底光（`bg_app_glass` 两层径向光晕）+ 白色高光描边 | 每帧多一层半透明合成：内存约 +8~15MB，滚动/切页时 GPU 负载略升、耗电略增，低端机可能掉帧 |
+
+实现方式：`Theme.SkipAd.Glass` 继承普通主题，只覆盖 `windowBackground` 和
+`materialCardViewStyle`（`Widget.SkipAd.Card.Glass`）。`MainActivity` /
+`OnboardingActivity` 在 `super.onCreate` 之前 `setTheme(...)`，切换时 `recreate()`。
+没有用真正的背景模糊（`Window.setBackgroundBlurRadius` 在很多 ROM 上被禁用，
+且会额外抓屏），所以是**纯绘制**的玻璃观感，行为可预期。
+
+**2. 正式包默认不写日志，调试包默认全开**
+
+- `Prefs.capture/diag` 的默认值改为 `BuildConfig.FLAVOR == "dev"`；
+- 新增一次性迁移 `migrateForFlavor`：v1.18 起正式包升级时**强制把
+  「持续记录 / 现场录制」关一次**（之前测试期用 adb 打开过的也会被关掉），
+  之后用户想开可以自己开；
+- 正式包因此不会产生任何 `capture/` 日志文件，普通用户完全无感。
+
+---
+
 ### v1.17.0（视觉重构：圆润、统一、版本号居中）
 
 **1. 设计变量**

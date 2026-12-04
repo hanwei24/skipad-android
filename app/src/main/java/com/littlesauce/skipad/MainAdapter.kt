@@ -35,6 +35,7 @@ class MainAdapter(
         fun onLearnChanged(enabled: Boolean)
         fun onDiagChanged(enabled: Boolean)
         fun onThemeChanged(mode: Int)
+        fun onStyleChanged(glass: Boolean)
         fun onScanNow()
         fun onShowLogs()
         fun onShowFails()
@@ -114,6 +115,11 @@ class MainAdapter(
             b.btnGestureTest.setOnClickListener { callbacks.onGestureTest() }
             if (isDev) bindSwitch(b.swDiag, Prefs.diag(b.root.context)) { callbacks.onDiagChanged(it) }
             b.tvLastLog.text = DebugLog.latest()
+
+            b.tgStyle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                callbacks.onStyleChanged(checkedId == R.id.btnStyleGlass)
+            }
 
             b.tgTheme.addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (!isChecked) return@addOnButtonCheckedListener
@@ -218,6 +224,11 @@ class MainAdapter(
         }
         if (b.tgTheme.checkedButtonId != btnId) {
             b.tgTheme.check(btnId)
+        }
+
+        val styleId = if (Prefs.glass(ctx)) R.id.btnStyleGlass else R.id.btnStyleNormal
+        if (b.tgStyle.checkedButtonId != styleId) {
+            b.tgStyle.check(styleId)
         }
     }
 

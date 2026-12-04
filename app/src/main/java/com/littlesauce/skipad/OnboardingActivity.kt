@@ -52,6 +52,7 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(if (Prefs.glass(this)) R.style.Theme_SkipAd_Glass else R.style.Theme_SkipAd)
         applyTheme()
         super.onCreate(savedInstanceState)
         b = ActivityOnboardingBinding.inflate(layoutInflater)

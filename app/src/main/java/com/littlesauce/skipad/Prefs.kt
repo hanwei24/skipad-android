@@ -24,6 +24,8 @@ object Prefs {
     private const val K_SMART_BLIND = "smart_blind"
     private const val K_LEARN_SCHEMA = "learn_schema"
     private const val K_CAPTURE = "capture_log"
+    private const val K_GLASS = "glass_ui"
+    private const val K_FLAVOR_MIGRATED = "flavor_migrated_1_18"
     private const val K_DEVICE = "device_profile"
     private const val K_THEME = "theme_mode"
     private const val K_FIRST_RUN = "first_run_done"
@@ -104,16 +106,38 @@ object Prefs {
     fun setLearnedSchema(c: Context, v: Int) = sp(c).edit().putInt(K_LEARN_SCHEMA, v).apply()
 
     /** 记录识别现场：把目标应用开屏时的无障碍树落盘，排查「为什么跳不过」用。 */
-    fun diag(c: Context): Boolean = sp(c).getBoolean(K_DIAG, false)
+    fun diag(c: Context): Boolean = sp(c).getBoolean(K_DIAG, isDevFlavor)
     fun setDiag(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_DIAG, v).apply()
+
+    /** 正式包默认关、调试包默认开：普通用户不该产生任何日志文件。 */
+    private val isDevFlavor: Boolean
+        get() = BuildConfig.FLAVOR == "dev"
+
+    /**
+     * 一次性迁移：v1.18 起正式包把「持续记录 / 现场录制」强制关掉。
+     * 之前测试时用 adb 打开过，升级后不该继续替用户写日志。
+     */
+    fun migrateForFlavor(c: Context) {
+        val p = sp(c)
+        if (p.getBoolean(K_FLAVOR_MIGRATED, false)) return
+        if (!isDevFlavor) {
+            p.edit().putBoolean(K_CAPTURE, false).putBoolean(K_DIAG, false).apply()
+        }
+        p.edit().putBoolean(K_FLAVOR_MIGRATED, true).apply()
+    }
 
     /** 智能盲点：仅当页面确认是开屏广告容器、且树里没有任何按钮时，按机型锚点点坐标。 */
     fun smartBlind(c: Context): Boolean = sp(c).getBoolean(K_SMART_BLIND, true)
     fun setSmartBlind(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_SMART_BLIND, v).apply()
 
-    /** 持续记录：把运行日志和广告页完整树持续写到文件，供事后排查。 */
-    fun capture(c: Context): Boolean = sp(c).getBoolean(K_CAPTURE, false)
+    /** 持续记录：把运行日志和广告页完整树持续写到文件，供事后排查。正式包默认关。 */
+    fun capture(c: Context): Boolean = sp(c).getBoolean(K_CAPTURE, isDevFlavor)
     fun setCapture(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_CAPTURE, v).apply()
+
+    /** 液态玻璃界面：半透明毛玻璃卡片 + 彩色底光，观感更通透，但每帧绘制更贵。 */
+    fun glass(c: Context): Boolean = sp(c).getBoolean(K_GLASS, false)
+    fun setGlass(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_GLASS, v).apply()
+
 
     // ------------------------------------------------------------------ 应用黑名单
 

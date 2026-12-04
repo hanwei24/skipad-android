@@ -21,6 +21,10 @@
     <string name="theme_follow">跟随系统</string>
     <string name="theme_light">白色</string>
     <string name="theme_dark">黑色</string>
+    <string name="style_title">界面风格</string>
+    <string name="style_normal">普通界面</string>
+    <string name="style_glass">液态玻璃</string>
+    <string name="style_hint">普通界面：纯色卡片，零额外开销，低端机首选。液态玻璃：半透明毛玻璃卡片 + 彩色底光，观感更通透；代价是每帧多一层半透明合成，内存约多 8~15MB，滚动/切换页面时 GPU 负载略升、耗电略增，低端机可能掉帧。</string>
 
     <string name="advanced">高级</string>
     <string name="gesture_switch">支持手势点击（兜底）</string>

@@ -32,10 +32,13 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 界面风格要在 super.onCreate 之前定下来，否则 inflate 出来的卡片还是旧样式
+        setTheme(if (Prefs.glass(this)) R.style.Theme_SkipAd_Glass else R.style.Theme_SkipAd)
         applyTheme()
         super.onCreate(savedInstanceState)
 
         Prefs.initDefaults(this)
+        Prefs.migrateForFlavor(this)
 
         // 自动化排查入口：adb shell am start -n <包名>/.MainActivity --ez diag true
         // 省得为了打开「记录识别现场」去手点开关（发布版不可 debuggable，adb 改不了 SharedPreferences）。
@@ -261,6 +264,13 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             }
             .setNegativeButton("关闭", null)
             .show()
+    }
+
+    override fun onStyleChanged(glass: Boolean) {
+        if (Prefs.glass(this) == glass) return
+        Prefs.setGlass(this, glass)
+        DebugLog.add("CFG", "界面风格 = ${if (glass) "液态玻璃" else "普通"}")
+        recreate()
     }
 
     override fun onThemeChanged(mode: Int) {
