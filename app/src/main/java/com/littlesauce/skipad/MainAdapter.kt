@@ -33,6 +33,7 @@ class MainAdapter(
         fun onCaptureInfo()
         fun onShowChangelog()
         fun onShowOfficial()
+        fun onFeedback()
         fun onLearnChanged(enabled: Boolean)
         fun onDiagChanged(enabled: Boolean)
         fun onThemeChanged(mode: Int)
@@ -334,6 +335,7 @@ class MainAdapter(
         bindSwitch(b.swSmartBlind, Prefs.smartBlind(ctx)) { callbacks.onSmartBlindChanged(it) }
         bindSwitch(b.swCapture, Prefs.capture(ctx)) { callbacks.onCaptureChanged(it) }
         b.btnCaptureInfo.setOnClickListener { callbacks.onCaptureInfo() }
+        b.btnFeedback.setOnClickListener { callbacks.onFeedback() }
 
         // 版本号：点一下看更新记录
         b.btnVersion.text = "v${Changelog.currentVersion(ctx)} ›"

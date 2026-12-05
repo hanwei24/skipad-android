@@ -218,6 +218,43 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
      *   · 拿到下载地址（可复制、可跳网盘），以及一张能直接发出去的二维码
      * 都是 Material3 圆角对话框，和卡片同一套样式。
      */
+    /**
+     * 反馈包（v1.21.9）。
+     *
+     * 应用没有网络权限，所以没有「自动上报」这回事。这里的做法是：
+     * 先在本机把诊断数据打成一个 txt，再弹系统分享面板，让用户自己选发给谁
+     * （微信 / QQ / 邮件都行）。全程本应用不发任何网络请求。
+     *
+     * 弹之前先给一句说明，避免用户以为「点一下就偷偷上传了」。
+     */
+    override fun onFeedback() {
+        val explains = "会把下面这些打包成一个文本文件：\n\n" +
+                "· 机型、系统版本、屏幕尺寸\n" +
+                "· 当前所有开关状态、记住的规则\n" +
+                "· 最近的运行日志和失败记录\n" +
+                "· 最近两次识别现场（广告页长什么样）\n\n" +
+                "然后弹出分享面板，**由你决定发给谁**——发给我、发到群里、或者不发都行。" +
+                "这个应用本身没有网络权限，不会自己传任何东西。"
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("生成反馈包")
+            .setMessage(explains)
+            .setPositiveButton("生成并分享") { _, _ ->
+                val f = runCatching { Feedback.write(this) }.getOrNull()
+                if (f == null || !f.exists() || f.length() == 0L) {
+                    toast("生成失败，请先打开「记录识别现场」再重现一次")
+                    return@setPositiveButton
+                }
+                DebugLog.add("CFG", "已生成反馈包 ${f.length() / 1024}KB")
+                Feedback.share(this, f)
+            }
+            .setNeutralButton("只看内容") { _, _ ->
+                val body = runCatching { Feedback.build(this) }.getOrDefault("生成失败")
+                showTextDialog("反馈包内容（可复制）", body)
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     override fun onShowOfficial() {
         val view = layoutInflater.inflate(R.layout.dialog_official, null)
         val v = Integrity.check(this, deep = true)

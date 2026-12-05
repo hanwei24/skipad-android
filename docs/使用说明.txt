@@ -1,4 +1,4 @@
-跳跳 SkipAd · v1.21.8 使用说明
+跳跳 SkipAd · v1.21.9 使用说明
 ========================================
 
 Android 开屏广告自动跳过。纯无障碍服务实现，不 Root、不 Xposed、**不联网**，
@@ -9,10 +9,10 @@ Android 开屏广告自动跳过。纯无障碍服务实现，不 Root、不 Xpo
 ----------
 本目录有两个包，按需选一个（两个包名不同，可以同时装）：
 
-  跳跳-v1.21.8-纯净版.apk    com.littlesauce.skipad
+  跳跳-v1.21.9-纯净版.apk    com.littlesauce.skipad
      日常用这个。没有测试页、默认不写任何日志文件、后台约 45 MB。
 
-  跳跳-v1.21.8-调试版.apk    com.littlesauce.skipad.dev
+  跳跳-v1.21.9-调试版.apk    com.littlesauce.skipad.dev
      给开发/排查用。默认开启「持续记录日志」和「记录识别现场」，
      多了 9 个广告靶子页，可以复现各种广告形态。日志会占存储，用完记得清。
 

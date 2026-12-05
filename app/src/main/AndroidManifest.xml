@@ -57,6 +57,18 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <!-- 反馈包共享：把诊断数据打成 txt 走系统分享面板交出去。
+             应用没有任何网络权限，发不发、发给谁，完全由用户在分享面板里决定。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
     </application>
 
 </manifest>

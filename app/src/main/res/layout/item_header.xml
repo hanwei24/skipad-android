@@ -911,6 +911,49 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/btnFeedback"
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp">
+
+                <View
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent"
+                    android:backgroundTint="@color/ok" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/row_feedback_title"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="1dp"
+                        android:text="@string/row_feedback_sub"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/btnCaptureInfo"
                 style="@style/Widget.SkipAd.SettingRow"
                 android:layout_marginTop="8dp">

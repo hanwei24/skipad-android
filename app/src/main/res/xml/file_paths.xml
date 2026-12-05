@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    反馈包的文件共享路径（v1.21.9）。
+
+    应用本身没有网络权限，所以"上报"必须由用户亲手交出去：
+    我们把诊断数据打成一个 txt 放在 cache 里，再用 ACTION_SEND 弹系统分享面板，
+    用户自己选微信 / QQ / 邮件发出去。整个过程中本应用一次网络请求都没发。
+-->
+<paths>
+    <cache-path name="feedback" path="feedback/" />
+</paths>
