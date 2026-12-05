@@ -102,22 +102,6 @@ object Capture {
 
     private fun stamp(): String = SimpleDateFormat("MMdd-HHmmss", Locale.US).format(Date())
 
-    fun info(c: Context): String {
-        val d = dir(c)
-        val files = d.listFiles()?.sortedByDescending { it.lastModified() }.orEmpty()
-        if (files.isEmpty()) return "还没有记录文件"
-        return buildString {
-            append("状态：").append(if (active) "记录中" else "未开启").append('\n')
-            append("目录：").append(d.absolutePath).append("\n\n")
-            files.take(5).forEach {
-                append(it.name).append("  ")
-                append(it.length() / 1024).append(" KB\n")
-            }
-            append("\n取日志：\n")
-            append("adb pull ").append(d.absolutePath).append("/")
-        }
-    }
-
     fun clear(c: Context) {
         stop()
         dir(c).listFiles()?.forEach { it.delete() }

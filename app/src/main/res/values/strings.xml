@@ -51,7 +51,6 @@
     <string name="update_open">用网盘打开</string>
     <string name="update_copied">链接已复制，去百度网盘粘贴即可</string>
     <string name="update_open_failed">这台设备上没有能打开网盘链接的应用，先复制链接再手动打开</string>
-    <string name="update_share_warning">分享给别人时，请把「官方指纹」一起发过去。对方装好后能在首页核对这串字符，对不上的就是被改过的包。</string>
     <string name="open_settings_hint">开启后即可自动跳过开屏广告。Android 13 及以上侧载应用会命中「受限设置」保护，需要先点「允许受限设置」。</string>
 
     <string name="open_a11y">去开启</string>
@@ -63,24 +62,6 @@
     <string name="theme_follow">跟随系统</string>
     <string name="theme_light">白色</string>
     <string name="theme_dark">黑色</string>
-    <string name="style_title">界面风格</string>
-    <string name="style_normal">普通界面</string>
-    <string name="style_glass">液态玻璃</string>
-    <string name="style_motion_title">液态动效</string>
-    <string name="bg_title">个性化背景</string>
-    <string name="bg_pick">选一张图</string>
-    <string name="bg_clear">恢复默认</string>
-    <string name="bg_preset_in_use">当前：自带彩光（靛蓝 → 藕紫）</string>
-    <string name="bg_custom_in_use">当前：你的图片 · 已按屏幕模糊处理</string>
-    <string name="bg_dim_low">淡</string>
-    <string name="bg_dim_mid">中</string>
-    <string name="bg_dim_high">浓</string>
-    <string name="style_motion_off">静止</string>
-    <string name="style_motion_soft">柔和</string>
-    <string name="style_motion_vivid">灵动</string>
-    <string name="style_hint_new">液态玻璃现在是真的「玻璃」：Android 12 起窗口半透 + 系统磨砂，后面的壁纸会被糊出层次；底光、卡片高光、边缘折射都是实时的——灵动 60fps 全动，柔和 30fps 只留底光呼吸，静止 = 只画一张（0 额外帧）。省电模式和系统「移除动画」会自动降档；系统不支持窗口模糊时自动退回不透明底光，文字永远压得住。</string>
-    <string name="style_hint">普通界面：纯色卡片，零额外开销，低端机首选。液态玻璃：半透明毛玻璃卡片 + 彩色底光，观感更通透；代价是每帧多一层半透明合成，内存约多 8~15MB，滚动/切换页面时 GPU 负载略升、耗电略增，低端机可能掉帧。</string>
-
     <string name="advanced">高级</string>
     <string name="gesture_switch">支持手势点击（兜底）</string>
     <string name="gesture_hint">部分应用不响应无障碍点击时，退回到屏幕坐标点击。</string>
@@ -108,11 +89,6 @@
     <string name="capture_switch">持续记录日志（排查用）</string>
     <string name="capture_switch_hint">运行过程持续写文件，重启不丢；只在复现问题时开</string>
     <string name="gesture_test">手势自测（能否坐标点击）</string>
-    <string name="report_switch">失败自动上报（默认关）</string>
-    <string name="report_hint">开启后，跳不过时会把「机型 + 目标应用 + 失败原因 + 当时的页面结构」存到本机，并上传到你自己填的服务器。不开则完全不联网。</string>
-    <string name="report_settings">服务器地址与同步</string>
-    <string name="capture_hint">开启后，识别日志和广告页完整页面结构会一直写到本机文件，重启不丢。复现问题时开着，下次连电脑直接取。</string>
-    <string name="capture_files">日志文件位置 / 清理</string>
     <string name="onboarding">首次设置向导</string>
 
     <!-- 应用列表 -->
@@ -144,32 +120,12 @@
     <string name="guide_done">开始使用</string>
     <string name="guide_privacy">跳跳不联网、不上报、不截屏；记忆规则只保存控件 id / 文案 / 相对位置。\n作者 HAN WEI · 本地离线运行</string>
 
-    <string name="ob_title">欢迎使用跳跳</string>
-    <string name="ob_subtitle">三步设置，让开屏广告自动消失</string>
     <string name="author_name">作者：HAN WEI</string>
     <string name="author_mail">2163629788@qq.com</string>
     <string name="version_hint">点版本号看更新记录　·　点「官方原版」核对指纹或去下载</string>
     <string name="changelog_title">更新记录</string>
     <string name="changelog_current">当前</string>
     <string name="changelog_close">知道了</string>
-    <string name="security_note">本应用无毒 · 无广告 · 不联网 · 不采集、不上传任何用户信息</string>
-    <string name="security_detail">全部识别都在你手机本地完成，不请求网络权限，不读取账号、通讯录、位置、相册，也不会把任何数据传出设备。</string>
-
-    <string name="adapt_title">自动适配本机</string>
-    <string name="adapt_starting">正在测量…</string>
-    <string name="adapt_done">适配完成</string>
-    <string name="ob_step1_title">① 开启无障碍服务</string>
-    <string name="ob_step1_desc">这是跳跳工作的前提。它只读取当前屏幕上的控件文字来寻找「跳过」按钮，不采集、不上传任何内容。</string>
-    <string name="ob_step1_btn">去开启</string>
-    <string name="ob_step2_title">② 允许自启动</string>
-    <string name="ob_step2_desc">不然手机重启后服务不会自动恢复。不同品牌路径不同，点下面的按钮会尽量跳到对应页面。</string>
-    <string name="ob_step2_btn">去设置自启动</string>
-    <string name="ob_step3_title">③ 锁定后台</string>
-    <string name="ob_step3_desc">在最近任务列表里给「跳跳」加锁（下拉卡片或长按），防止被系统清理掉。</string>
-    <string name="ob_step3_btn">打开最近任务</string>
-    <string name="ob_done">开始使用</string>
-    <string name="ob_status_done">已完成</string>
-    <string name="ob_status_todo">待设置</string>
 </resources>
 
 

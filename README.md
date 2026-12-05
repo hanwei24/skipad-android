@@ -5,7 +5,14 @@
 
 不 Root、不 Xposed、不 Hook、不修改任何第三方应用，纯 `AccessibilityService` 实现。
 
+![跳跳 SkipAd 四步上手](docs/images/宣传图-四步上手.png)
+
+<details>
+<summary>功能全景图（点开）</summary>
+
 ![跳跳 SkipAd 产品介绍](docs/images/poster-竖版.png)
+
+</details>
 
 ---
 
