@@ -25,11 +25,16 @@ object Prefs {
     private const val K_LEARN_SCHEMA = "learn_schema"
     private const val K_CAPTURE = "capture_log"
     private const val K_GLASS = "glass_ui"
+    private const val K_GLASS_MOTION = "glass_motion"
+    private const val K_BG_URI = "bg_image_uri"
+    private const val K_BG_DIM = "bg_dim"
     private const val K_FLAVOR_MIGRATED = "flavor_migrated_1_18"
     private const val K_DEVICE = "device_profile"
     private const val K_THEME = "theme_mode"
     private const val K_FIRST_RUN = "first_run_done"
     private const val K_PROTECTED_INIT = "protected_inited"
+    /** 无障碍服务是否成功连接过（用来区分「从没开过」和「被系统解绑了」）。 */
+    private const val K_EVER_BOUND = "ever_bound"
 
     const val THEME_FOLLOW = 0
     const val THEME_LIGHT = 1
@@ -130,13 +135,38 @@ object Prefs {
     fun smartBlind(c: Context): Boolean = sp(c).getBoolean(K_SMART_BLIND, true)
     fun setSmartBlind(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_SMART_BLIND, v).apply()
 
+    /**
+     * 无障碍服务是否成功连接过。
+     *
+     * 「设置里没开」有两种完全不同的处境，界面必须分开讲：
+     *   1) 用户从没开过 → 引导他去开；
+     *   2) 开过，但被系统解绑了 —— 覆盖安装新版本、或在开发者工具里
+     *      `am force-stop` 过这个包，系统会把该包从
+     *      `enabled_accessibility_services` 里**删掉**，于是看起来就是「未开启」。
+     *      这时用户会以为自己开过、是应用坏了，需要明确告诉他原因和做法。
+     */
+    fun everBound(c: Context): Boolean = sp(c).getBoolean(K_EVER_BOUND, false)
+    fun setEverBound(c: Context) = sp(c).edit().putBoolean(K_EVER_BOUND, true).apply()
+
     /** 持续记录：把运行日志和广告页完整树持续写到文件，供事后排查。正式包默认关。 */
     fun capture(c: Context): Boolean = sp(c).getBoolean(K_CAPTURE, isDevFlavor)
     fun setCapture(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_CAPTURE, v).apply()
 
-    /** 液态玻璃界面：半透明毛玻璃卡片 + 彩色底光，观感更通透，但每帧绘制更贵。 */
+    /** 液态玻璃界面：半透明毛玻璃卡片 + 会流动的底光，观感更通透，但每帧绘制更贵。 */
     fun glass(c: Context): Boolean = sp(c).getBoolean(K_GLASS, false)
     fun setGlass(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_GLASS, v).apply()
+
+    /** 自定义背景图（内容 URI，带持久读权限）；空 = 用自带彩光。 */
+    fun bgUri(c: Context): String? = sp(c).getString(K_BG_URI, null)?.takeIf { it.isNotEmpty() }
+    fun setBgUri(c: Context, v: String?) = sp(c).edit().putString(K_BG_URI, v ?: "").apply()
+
+    /** 背景压暗/压亮的强度：0 淡 / 1 中 / 2 浓。默认 1。 */
+    fun bgDim(c: Context): Int = sp(c).getInt(K_BG_DIM, 1)
+    fun setBgDim(c: Context, v: Int) = sp(c).edit().putInt(K_BG_DIM, v).apply()
+
+    /** 液态动效档位：0 静止 / 1 柔和（30fps）/ 2 灵动（60fps，默认）。 */
+    fun glassMotion(c: Context): Int = sp(c).getInt(K_GLASS_MOTION, LiquidGlass.MOTION_VIVID)
+    fun setGlassMotion(c: Context, v: Int) = sp(c).edit().putInt(K_GLASS_MOTION, v).apply()
 
 
     // ------------------------------------------------------------------ 应用黑名单

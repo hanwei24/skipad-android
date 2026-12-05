@@ -15,10 +15,13 @@
     <color name="timeline_line">#26FFFFFF</color>
     <color name="block_bg">#14FFFFFF</color>
 
-    <color name="glass_card">#99161A24</color>
+    <color name="glass_card">#70141822</color>
     <color name="glass_border">#33FFFFFF</color>
-    <color name="glass_blob_a">#4D3D6BFF</color>
-    <color name="glass_blob_b">#339B5BFF</color>
+    <color name="glass_blob_a">#8C4A6BFF</color>
+    <color name="glass_blob_b">#66FF7BD5</color>
+    <color name="glass_sweep">#10FFFFFF</color>
+    <color name="glass_base_top">#FF171A46</color>
+    <color name="glass_base_bottom">#FF2A1436</color>
 
     <color name="text_primary">#FFF2F4F9</color>
     <color name="text_secondary">#FF9AA3B7</color>

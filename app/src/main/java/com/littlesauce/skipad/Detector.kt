@@ -51,7 +51,13 @@ object Detector {
         /** 仅凭 viewId 猜出来的候选，必须额外要求整页是广告页才可信。 */
         val needsAdPage: Boolean = false,
         /** 来自「按应用记忆」的命中。 */
-        val learned: Boolean = false
+        val learned: Boolean = false,
+        /**
+         * 候选节点的祖先里有「整屏广告壳」（id 含 ad_container / advertise / splash，
+         * 且面积盖过大半个屏幕）。百度网盘的开屏就是这种：广告壳浮在应用首页之上，
+         * 整棵树里还带着首页那十几个可点控件，光看整页稀疏度永远判不成广告页。
+         */
+        val inAdShell: Boolean = false
     )
 
     class ScanResult(
@@ -82,15 +88,39 @@ object Detector {
          * 空白页：整棵树 0 个可点、文字 ≤2，且根节点铺满屏幕。
          * 知乎的开屏就是这样——纯图片/ Surface 绘制，一个跳过节点都没有。
          */
-        val blankPage: Boolean = false
+        val blankPage: Boolean = false,
+        /** 页面上存在「整屏广告壳」容器（不管里面有几个可点控件）。 */
+        val adShell: Boolean = false,
+        /**
+         * 广告壳页：整屏广告壳 + 跳过类候选落在壳里面（v1.19.0）。
+         * 百度网盘 / 部分信息流应用的开屏是「首页之上盖一层广告浮层」，
+         * 整页稀疏度判定永远不成立，只有这条信号能认出来。
+         */
+        val adOverlay: Boolean = false,
+        /** 整屏广告壳里有内容 → 广告正在显示（哪怕跳过键读不到）。 */
+        val adShellContent: Boolean = false,
+        /**
+         * 见过整屏广告壳、但那一刻壳里是空的（v1.21.1）。
+         *
+         * 和 [adShellContent] 配对使用：「先空、后来才有内容」才是广告真的在加载。
+         * 百度网盘的 `fl_ad_container` 是常驻的，也可能预载一个空 View，
+         * 只看「有内容」会在真正的广告出现之前就误判。
+         */
+        val adShellEmpty: Boolean = false,
+        /** 因为整棵子树重复（ROM 把同一层挂了两遍）被跳过的节点数。 */
+        val duplicated: Int = 0,
+        /** 扫描提前收工（已找到强命中 + 页面上有广告壳），整页统计不可信。 */
+        val truncated: Boolean = false
     ) {
         fun summary(): String {
             val sb = StringBuilder()
             sb.append("遍历 ").append(visited).append(" 节点 / ").append(elapsedMs).append("ms")
             if (timedOut) sb.append("（预算耗尽）")
             sb.append(if (adPage) " / 判定为广告页" else " / 非广告页")
+            if (adOverlay) sb.append("（浮层广告壳）")
             if (adSignals.isNotEmpty()) sb.append("（").append(adSignals).append("）")
             if (offscreen > 0) sb.append(" / 越界节点 ").append(offscreen).append(" 个已忽略")
+            if (duplicated > 0) sb.append(" / 重复子树 ").append(duplicated).append(" 段已折叠")
             return sb.toString()
         }
     }
@@ -99,7 +129,16 @@ object Detector {
 
     private const val MAX_NODES = 12000
     private const val MAX_DEPTH = 60
-    private const val BUDGET_MS = 130L
+    /**
+     * 单次扫描的时间预算。
+     *
+     * 早期定成 130ms 是因为「无障碍节点访问是跨进程调用，别把主线程占太久」。
+     * 真机实测（HyperOS / 1440×3200 / 百度网盘首页）一个节点大约 0.5~2ms，
+     * 130ms 只够走 60~200 个节点 —— 树一大就一刀切在预算上，日志里表现为
+     * 「节点=42 超时=true 最高分=0」，跳过键在树的后面，永远轮不到被看到。
+     * 现在放宽到 320ms（仍远低于 ANR 阈值），并且加上「命中 STRONG 立刻停」。
+     */
+    private const val BUDGET_MS = 320L
 
     /** HINT 级的最低分。 */
     private const val HINT_PASS = 55
@@ -153,6 +192,12 @@ object Detector {
         "login", "sign in", "sign up", "privacy", "download", "install", "allow", "deny"
     )
 
+    /** 「整屏广告壳」的 id 特征：广告浮层就挂在这种容器里。 */
+    private val SHELL_IDS = arrayOf(
+        "ad_container", "adcontainer", "ad_splash", "splash_container",
+        "advertise", "ad_root", "splashad", "welcome_ad"
+    )
+
     /** 弱证据的佐证 id。 */
     private val WEAK_ID_HINTS = arrayOf(
         "skip", "countdown", "count_down", "timer", "splash", "close_ad", "ad_close",
@@ -173,6 +218,43 @@ object Detector {
         "ptgskip", "splash_skip", "ad_skip", "skip_ad", "ad_skip_view", "tt_splash_skip",
         "view_skip_button", "welcome_advertise_close", "skip_time", "btskip", "msplashbtjump"
     )
+
+    /**
+     * 广告 SDK 的 viewId 前缀（v1.21.4）。
+     *
+     * 补齐最常见的那几家。之所以按「前缀 + 语义」两条一起判、而不是硬编码一长串 id：
+     * 各 SDK 每个版本都会改具体命名（`tt_splash_skip_loop` / `tt_splash_ad_skip_btn` …），
+     * 但**前缀是稳定的**；而「skip / close / jump」这些语义词也是稳定的。
+     * 两个条件同时满足，误判率极低，又不用跟着 SDK 升级改表。
+     *
+     * 前缀来源：各家 SDK 的资源命名习惯（穿山甲 tt_/csj_、优量汇 gdt_、
+     * 快手 ksad_、百度 tobil_/sdm_、小米 miad_/mimo_、Mintegral、AppLovin 等）。
+     */
+    private val SDK_ID_PREFIXES = arrayOf(
+        "tt_", "csj_", "pangle_",            // 穿山甲 / Pangle
+        "gdt_",                              // 优量汇（腾讯）
+        "ksad_", "ks_",                      // 快手
+        "tobil_", "sdm_", "bd_",             // 百度
+        "miad_", "mimo_", "mi_",             // 小米 / 米盟
+        "nad_", "ms_", "ptg_", "btskip",     // 其他常见厂牌
+        "mintegral_", "mtg_",                // Mintegral
+        "applovin_", "al_",                  // AppLovin
+        "ironsource_", "is_",                // ironSource
+        "unityads_", "unity_",               // Unity Ads
+        "vungle_", "bytedance_", "sigmob_", "kwad_"
+    )
+
+    /** 和 SDK 前缀搭配使用的语义词：id 里同时出现才算「自证」。 */
+    private val SDK_SKIP_TOKENS = arrayOf(
+        "skip", "close", "jump", "pass", "cancel"
+    )
+
+    /** 前缀 + 语义双重命中 → 这个 id 本身就说明它是跳过/关闭控件。 */
+    private fun sdkSkipId(id: String): Boolean {
+        if (id.isEmpty()) return false
+        if (SDK_ID_PREFIXES.none { id.startsWith(it) }) return false
+        return SDK_SKIP_TOKENS.any { id.contains(it) }
+    }
 
     /**
      * 通用跳过 id：`tv_skip` / `btn_skip` / `jump` 这种每家都可能起名的，
@@ -233,11 +315,20 @@ object Detector {
         // 广告容器只有在「整页几乎什么都没有」时才算数——注意是 0 个可交互节点。
         // 高德首页常驻 fl_splash_container、百度网盘首页常驻可点的 fl_ad_container，
         // 但它们上面都有可点组件；只有真正开屏广告那种空壳页才是 0 可点。
-        if (ctx.adContainerRaw && ctx.interactiveCount == 0 && ctx.textNodeCount <= 3) {
+        if (ctx.adContainerRaw && !ctx.truncated &&
+            ctx.interactiveCount == 0 && ctx.textNodeCount <= 3
+        ) {
             ctx.adContainer = true
         }
 
-        val adPage = ctx.likelyAdPage()
+        // v1.19.0 浮层广告页：整屏广告壳里出现了跳过类候选。
+        // 这条信号和「整页稀疏度」正交——广告壳浮在应用首页之上时，整棵树里仍然带着
+        // 首页的十几个可点控件，稀疏度永远不成立；但壳里那个「跳过 5」是硬的。
+        val shellCandidates =
+            ctx.strong.count { it.inAdShell } + ctx.hints.count { it.inAdShell } + ctx.weak.count { it.inAdShell }
+        val adOverlay = ctx.adContainerRaw && shellCandidates > 0
+
+        val adPage = ctx.likelyAdPage() || adOverlay
         val best = decide(ctx, adPage, minScore)
 
         val all = ArrayList<Candidate>(8)
@@ -253,14 +344,20 @@ object Detector {
             elapsedMs = SystemClock.uptimeMillis() - ctx.startAt,
             timedOut = ctx.timedOut,
             adPage = adPage,
-            adSignals = ctx.adSignals(),
+            adSignals = ctx.adSignals() + if (adOverlay) "浮层广告壳" else "",
             offscreen = ctx.offscreen,
             adContainer = ctx.adContainer,
             interactive = ctx.interactiveCount,
             textNodes = ctx.textNodeCount,
             adLabel = ctx.hasAdLabel,
             skipWord = ctx.hasSkipWord,
-            blankPage = ctx.blankPage(root)
+            blankPage = if (ctx.truncated) false else ctx.blankPage(root),
+            adShell = ctx.adContainerRaw,
+            adShellContent = ctx.adShellHasContent,
+            adShellEmpty = ctx.adShellWasEmpty,
+            adOverlay = adOverlay,
+            duplicated = ctx.duplicated,
+            truncated = ctx.truncated
         )
     }
 
@@ -301,7 +398,21 @@ object Detector {
         var offscreen = 0
         /** 见到过「像开屏广告容器」的 id，最终是否算数由整页稀疏度决定。 */
         var adContainerRaw = false
+        /** 这个整屏广告壳里**有内容**（子节点）→ 广告正在显示（v1.20.3）。 */
+        var adShellHasContent = false
+        /** 见过整屏广告壳、但壳里是空的（v1.21.1）：「先空后有内容」才证明广告在加载。 */
+        var adShellWasEmpty = false
         var adContainer = false
+        /** 同一段子树被 ROM 重复挂载时折叠掉的节点数（HyperOS 实测会把整层挂 5~8 遍）。 */
+        var duplicated = 0
+        /**
+         * 提前收工了（找到强命中就不再往下走）。
+         * 一旦为 true，整页统计（可交互数、文字数）就不可信，不能拿来做
+         * 「这是不是应用主界面」「这是不是空壳页」的判断。
+         */
+        var truncated = false
+        /** 已遍历过的「节点指纹」：class + id + bounds 完全相同就是同一段子树。 */
+        val seen = HashMap<String, Int>(256)
 
         fun fromTargetWindow(): Boolean =
             targetPkg == null || rootPkg == null || rootPkg == targetPkg
@@ -366,16 +477,47 @@ object Detector {
         if (node == null) return
         if (depth > MAX_DEPTH) return
         if (ctx.visited >= MAX_NODES) return
+        // 已经拿到文本级强命中，而且页面上确实有整屏广告壳 → 不用再走完
+        // （浮层广告那种树动辄上千个节点，走完纯属浪费预算）。
+        // 没有广告壳时必须走完：可交互数要用来判断「这是不是应用主界面」，
+        // 提前停会让统计变小，闸门就失效了。
+        if (ctx.strong.isNotEmpty() && ctx.adContainerRaw) {
+            ctx.truncated = true
+            return
+        }
         if (!ctx.withinBudget()) return
-
-        ctx.visited++
-        inspect(node, ctx)
 
         val count = try {
             node.childCount
         } catch (t: Throwable) {
             0
         }
+
+        // v1.19.0：折叠重复子树。
+        // HyperOS / Android 17 把百度网盘首页那一层 FrameLayout 链重复挂载了 5~8 遍
+        // （同一 class、同一 id、同一 bounds 层层套娃），一次扫描能撞到上万节点，
+        // 预算直接耗尽，广告壳里的「跳过 5」永远等不到被读到。
+        // 只对「有子节点」的容器做指纹，叶子节点不值这一次跨进程取 bounds。
+        //
+        // v1.20.1：**只折叠有 id 的容器**。真机踩到：一个没有 id 的全屏 FrameLayout
+        // 和 DecorView 里同样没有 id、bounds 也一样的包装层撞了指纹，整棵子树被折掉，
+        // 于是「一层套一层的广告壳」在树里彻底消失（靶子页就是这样被封的）。
+        if (count > 0) {
+            val sig = nodeSig(node)
+            if (sig != null) {
+                val seen = ctx.seen[sig] ?: 0
+                if (seen >= 1) {
+                    ctx.duplicated++
+                    ctx.visited++
+                    return
+                }
+                ctx.seen[sig] = seen + 1
+            }
+        }
+
+        ctx.visited++
+        inspect(node, ctx)
+
         for (i in 0 until count) {
             val child = try {
                 node.getChild(i)
@@ -388,6 +530,22 @@ object Detector {
             }
         }
     }
+
+    /** 节点指纹：class + viewId + bounds。相同 = 同一段被重复挂载的子树。 */
+    private fun nodeSig(node: AccessibilityNodeInfo): String? = runCatching {
+        // 没有 id 的节点不参与折叠：匿名全屏容器太多（DecorView 的包装层、各家的
+        // 根 FrameLayout），它们 class 与 bounds 天然相同，折掉会连子树一起消失。
+        val vid = node.viewIdResourceName ?: return@runCatching null
+        if (vid.isEmpty()) return@runCatching null
+        val r = Rect()
+        node.getBoundsInScreen(r)
+        buildString(96) {
+            append(node.className ?: "")
+            append('|').append(vid)
+            append('|').append(r.left).append(',').append(r.top)
+            append(',').append(r.right).append(',').append(r.bottom)
+        }
+    }.getOrNull()
 
     private fun inspect(node: AccessibilityNodeInfo, ctx: Ctx) {
         try {
@@ -439,7 +597,15 @@ object Detector {
         if (id.contains("splash") || id.contains("ad_container") ||
             id.contains("adcontainer") || id.contains("ad_splash")
         ) {
-            if (area > screenArea * 0.30) ctx.adContainerRaw = true
+            if (area > screenArea * 0.30) {
+                ctx.adContainerRaw = true
+                // v1.20.3：壳里**有没有东西**才是"广告是不是正在显示"的判据。
+                // 百度网盘的 fl_ad_container 一直常驻（没广告时是个空壳、0 子节点），
+                // 广告一来里面就挂上 WebView / 广告 View。这个信号比"整页稀疏度"精确得多：
+                // 壳底下压着首页那十几个可点控件时，稀疏度永远不成立，只能靠它。
+                val children = runCatching { node.childCount }.getOrDefault(0)
+                if (children > 0) ctx.adShellHasContent = true else ctx.adShellWasEmpty = true
+            }
         }
 
         if (area > screenArea * 0.40) return          // 整屏容器
@@ -451,10 +617,12 @@ object Detector {
         }
         val lowerText = text.lowercase(Locale.ROOT)
         val lowerDesc = desc.lowercase(Locale.ROOT)
-        if (text.contains("广告") || desc.contains("广告") ||
-            lowerText == "ad" || lowerDesc == "ad" ||
-            lowerText.contains("advertisement") || lowerDesc.contains("advertisement") ||
-            text.contains("推广") || text.contains("赞助")
+        // 只认短文案：长句里含"广告"（比如资讯标题「××广告投放」）不能当成开屏广告标记
+        val adLabelText = text.trim().ifEmpty { desc.trim() }
+        if (adLabelText.length in 1..12 &&
+            (adLabelText.contains("广告") || adLabelText.contains("推广") ||
+                    adLabelText.contains("赞助") || lowerText == "ad" || lowerDesc == "ad" ||
+                    lowerText.contains("advertisement") || lowerDesc.contains("advertisement"))
         ) {
             ctx.hasAdLabel = true
         }
@@ -501,7 +669,10 @@ object Detector {
             if (node.isClickable) s += 5
             if (inCorner) s += 3
             ctx.strong.add(
-                Candidate(node, Tier.STRONG, s, Rect(r), label, id, "按应用记忆命中", learned = true)
+                Candidate(
+                    node, Tier.STRONG, s, Rect(r), label, id, "按应用记忆命中",
+                    learned = true, inAdShell = insideAdShell(node, ctx)
+                )
             )
             return
         }
@@ -511,10 +682,17 @@ object Detector {
 
         // Tier STRONG：文本精确命中，不看位置
         if (text.isNotEmpty() && isStrongText(text)) {
+            // 见到的就是「跳过」，页面级信号在这里补上：walk 命中即停，后面的节点不会再置位
+            ctx.hasSkipWord = true
             var s = 100
             if (node.isClickable) s += 8
             if (inCorner) s += 4
-            ctx.strong.add(Candidate(node, Tier.STRONG, s, Rect(r), label, id, "文本精确命中"))
+            ctx.strong.add(
+                Candidate(
+                    node, Tier.STRONG, s, Rect(r), label, id, "文本精确命中",
+                    inAdShell = insideAdShell(node, ctx)
+                )
+            )
             return
         }
 
@@ -543,6 +721,13 @@ object Detector {
             semanticEvidence = true
             idEvidence = true
             hintReason = "id 自证 ${CERTAIN_ID_HINTS.first { id.contains(it) }}"
+        } else if (sdkSkipId(id)) {
+            // 「SDK 前缀 + skip/close 语义」双重命中，和上面那张精确表同等效力。
+            // 这样穿山甲/优量汇/快手/百度每次改 id 命名都不用跟着改代码。
+            hintScore += 46
+            semanticEvidence = true
+            idEvidence = true
+            hintReason = "id 自证 $id"
         } else if (id.isNotEmpty() && GENERIC_ID_HINTS.any { id.contains(it) }) {
             hintScore += 36
             idEvidence = true
@@ -564,7 +749,10 @@ object Detector {
                 // 有文本/描述证据的才允许脱离页面判定。
                 val needsAdPage = !semanticEvidence && idEvidence
                 ctx.hints.add(
-                    Candidate(node, Tier.HINT, s, Rect(r), label, id, hintReason, needsAdPage)
+                    Candidate(
+                        node, Tier.HINT, s, Rect(r), label, id, hintReason, needsAdPage,
+                        inAdShell = insideAdShell(node, ctx)
+                    )
                 )
             }
             return
@@ -604,9 +792,35 @@ object Detector {
                     idHit -> "id 佐证"
                     descHit -> "描述佐证"
                     else -> "带单位倒计时"
-                }
+                },
+                inAdShell = insideAdShell(node, ctx)
             )
         )
+    }
+
+    /**
+     * 候选节点的祖先里有没有「整屏广告壳」。
+     *
+     * 百度网盘开屏：`fl_main_container` 下同时挂着首页内容和 `fl_ad_container`
+     * （整屏、可点），广告内容画在壳里，壳上面才是「跳过 5」。只看整页的话，
+     * 首页那十几个可点控件会把「这是一张广告页」的判定彻底淹没。
+     */
+    private fun insideAdShell(node: AccessibilityNodeInfo, ctx: Ctx): Boolean {
+        var cur = runCatching { node.parent }.getOrNull()
+        var depth = 0
+        while (cur != null && depth <= 5) {
+            val id = runCatching { cur!!.viewIdResourceName?.lowercase(Locale.ROOT) }
+                .getOrNull().orEmpty()
+            if (SHELL_IDS.any { id.contains(it) }) {
+                val r = Rect()
+                runCatching { cur!!.getBoundsInScreen(r) }
+                val area = r.width().toLong() * r.height().toLong()
+                if (area >= ctx.w.toLong() * ctx.h * 0.30) return true
+            }
+            cur = runCatching { cur!!.parent }.getOrNull()
+            depth++
+        }
+        return false
     }
 
     // ------------------------------------------------------------------ 决策

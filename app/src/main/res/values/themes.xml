@@ -15,8 +15,12 @@
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
     </style>
 
+    <!-- 开屏：深靛背景 + 双团光，状态栏透明、深色图标（背景是深的） -->
     <style name="Theme.SkipAd.Splash" parent="Theme.SkipAd">
-        <item name="android:windowBackground">@drawable/bg_app</item>
+        <item name="android:windowBackground">@drawable/bg_splash</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
     </style>
 
     <!-- 圆润卡片：大圆角、细描边、零阴影 -->
@@ -55,10 +59,18 @@
         <item name="android:textColor">@color/text_tertiary</item>
     </style>
 
-    <!-- 液态玻璃：半透明卡片 + 彩色底光。纯绘制实现，不需要真实背景模糊，
-         代价是每帧多一层半透明合成，滚动/切换页面时 GPU 负载略升。 -->
+    <!-- 液态玻璃：半透明卡片 + 会流动的底光（LiquidBackdropView 实时绘制）。
+         窗口底色用小尺寸纯色，底光由自定义 View 每帧画，避免两层全屏渐变叠加。 -->
     <style name="Theme.SkipAd.Glass" parent="Theme.SkipAd">
-        <item name="android:windowBackground">@drawable/bg_app_glass</item>
+        <!-- 透明窗口 + 背景模糊 = 澎湃那种「能看到后面、但糊成磨砂」的玻璃。
+             Android 12 以下没有系统级窗口模糊，此时 LiquidBackdropView 会自己
+             画不透明的底光兜底（见 LubricBackdropView.seeThrough）。 -->
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBlurBehindEnabled" tools:targetApi="s">true</item>
+        <!-- 分段按钮的选中态：品牌蓝半透明，玻璃底下更亮眼（系统默认给的是灰容器色） -->
+        <item name="colorSecondaryContainer">#3D3D6BFF</item>
+        <item name="colorOnSecondaryContainer">#FFFFFFFF</item>
         <item name="materialCardViewStyle">@style/Widget.SkipAd.Card.Glass</item>
     </style>
 

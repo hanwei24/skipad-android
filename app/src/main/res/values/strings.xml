@@ -10,6 +10,33 @@
     <string name="status_off">未开启</string>
     <string name="status_stale">已启用但未运行</string>
     <string name="status_stale_hint">应用更新后系统会解除无障碍绑定，设置里看着是开的但服务没跑。请把开关关掉再重新打开一次。</string>
+    <string name="status_revoked">已被系统关闭</string>
+    <string name="status_revoked_hint">你之前开过，但系统把它关掉了——覆盖安装新版本、清理后台或重启「无障碍」设置都会这样。去重新打开一次就行，不用重装。</string>
+
+    <!-- 引导页：安全提示 -->
+    <string name="ob_safety_title">先读这段：它到底能碰什么</string>
+    <string name="ob_safety_body">无障碍权限很敏感。这个应用只做三件事：读当前这一屏的控件文字（比如「跳过 5」）、判断它是不是开屏广告、需要时点一下那个按钮。\n\n它不会读你输入框里的内容，不会看你的聊天记录，不联网，不转账，也不发起任何支付。「没有网络权限」这一条可以在系统设置的权限列表里自行核对。\n\n因为能读屏，所以安装包有没有被人改过就很关键——改了包的人能往里面加任何代码。这个应用在启动时会校验自己的签名，对不上就完全不工作。</string>
+    <string name="ob_safety_fp">官方指纹  %1$s</string>
+    <string name="ob_safety_share">把这个指纹一起发给朋友：他在首页「官方版本」那一行看到同样的字符，才说明拿到的是原版。</string>
+
+    <!-- 官方版本校验 -->
+    <string name="official_checking">正在校验安装包</string>
+    <string name="official_ok">官方原版</string>
+    <string name="official_hero_ok">官方原版 · %1$s</string>
+    <string name="official_hero_bad">⚠ 非官方版本 · 功能已停用</string>
+    <string name="official_hint">这个应用能读屏幕控件、能模拟点击，所以安装包必须验明正身。下面是本次安装的签名指纹，官方发布的永远是同一串。</string>
+    <string name="official_fp_label">指纹 %1$s</string>
+    <string name="official_bad">不是官方版本</string>
+    <string name="official_tampered">⚠ 这个安装包的签名和官方版本对不上，说明它被人改过、重新打包了。\n\n改包的人可以往里面加任何东西——偷读密码框、偷偷点转账、塞广告。为了你自己的钱和账号，请立刻卸载，回到官方渠道重新安装。\n\n这个版本已被强制停止工作：它不会读你的屏幕，也不会点任何东西。</string>
+
+    <!-- 更新方式 -->
+    <string name="update_title">以后怎么更新</string>
+    <string name="update_body">这个应用没有申请网络权限（所以它永远不会偷偷上传任何东西），代价是不会自动检查更新。\n新版本只发在百度网盘，复制下面的链接自己去看。</string>
+    <string name="update_copy">复制链接</string>
+    <string name="update_open">用网盘打开</string>
+    <string name="update_copied">链接已复制，去百度网盘粘贴即可</string>
+    <string name="update_open_failed">这台设备上没有能打开网盘链接的应用，先复制链接再手动打开</string>
+    <string name="update_share_warning">分享给别人时，请把「官方指纹」一起发过去。对方装好后能在首页核对这串字符，对不上的就是被改过的包。</string>
     <string name="open_settings_hint">开启后即可自动跳过开屏广告。Android 13 及以上侧载应用会命中「受限设置」保护，需要先点「允许受限设置」。</string>
 
     <string name="open_a11y">去开启</string>
@@ -24,6 +51,19 @@
     <string name="style_title">界面风格</string>
     <string name="style_normal">普通界面</string>
     <string name="style_glass">液态玻璃</string>
+    <string name="style_motion_title">液态动效</string>
+    <string name="bg_title">个性化背景</string>
+    <string name="bg_pick">选一张图</string>
+    <string name="bg_clear">恢复默认</string>
+    <string name="bg_preset_in_use">当前：自带彩光（靛蓝 → 藕紫）</string>
+    <string name="bg_custom_in_use">当前：你的图片 · 已按屏幕模糊处理</string>
+    <string name="bg_dim_low">淡</string>
+    <string name="bg_dim_mid">中</string>
+    <string name="bg_dim_high">浓</string>
+    <string name="style_motion_off">静止</string>
+    <string name="style_motion_soft">柔和</string>
+    <string name="style_motion_vivid">灵动</string>
+    <string name="style_hint_new">液态玻璃现在是真的「玻璃」：Android 12 起窗口半透 + 系统磨砂，后面的壁纸会被糊出层次；底光、卡片高光、边缘折射都是实时的——灵动 60fps 全动，柔和 30fps 只留底光呼吸，静止 = 只画一张（0 额外帧）。省电模式和系统「移除动画」会自动降档；系统不支持窗口模糊时自动退回不透明底光，文字永远压得住。</string>
     <string name="style_hint">普通界面：纯色卡片，零额外开销，低端机首选。液态玻璃：半透明毛玻璃卡片 + 彩色底光，观感更通透；代价是每帧多一层半透明合成，内存约多 8~15MB，滚动/切换页面时 GPU 负载略升、耗电略增，低端机可能掉帧。</string>
 
     <string name="advanced">高级</string>
@@ -67,6 +107,26 @@
     <string name="toast_skipped">成功跳过广告！</string>
 
     <!-- 引导 -->
+    <!-- ================= v1.21.0 首次使用引导 ================= -->
+    <string name="guide_title">先花一分钟，把跳跳过起来</string>
+    <string name="guide_subtitle">它是怎么跳过广告的 + 要开哪些权限 + 各品牌设置路径</string>
+    <string name="guide_how_title">它是怎么做到「自动跳过」的</string>
+    <string name="guide_how_body"><b>1 · 监听</b>\n应用切到前台时，系统会把「窗口变化」事件发给无障碍服务。\n\n<b>2 · 读取</b>\n只读当前这一屏的控件文字、描述和 id（比如一个写着「跳过 5」的按钮）。不读内容、不截屏、不联网。\n\n<b>3 · 判断</b>\n三级证据：精确文案（跳过 / Skip / 3 秒后跳过）→ 描述或 id 佐证 → 裸数字加四角佐证；同时判断这一页是不是广告页（广告字样、全屏大图、整屏广告壳、空白启动页）。都过才允许点。\n\n<b>4 · 点击</b>\n先让系统帮点；点不动就按坐标点（很多广告 SDK 用自绘按钮，无障碍读不到）。成功后记住这个按钮，下次进同一个应用第一拍就点。</string>
+    <string name="guide_how_note">为什么不会乱点：只有「本拍确实像广告页」才允许点；一进应用主界面（可点控件 ≥10 且没有任何广告特征）立刻收工；3 秒内不会重复点同一位置。整个过程没有 root、没有 Xposed、没有网络权限。</string>
+    <string name="guide_perm_title">需要开哪些权限</string>
+    <string name="guide_perm_body"><b>必需 · 无障碍服务</b>\n唯一必需的权限：读取屏幕控件 + 模拟点击。没有它就完全不能工作。\n\n<b>建议 · 自启动 / 后台运行</b>\n否则重启手机或被系统清理后，服务不会自己回来。\n\n<b>不需要 · 网络、存储、通知、悬浮窗</b>\n应用没有申请网络权限，识别与点击全部在本机完成。</string>
+    <string name="guide_open_a11y">去开启无障碍</string>
+    <string name="guide_open_autostart">去开自启动</string>
+    <string name="guide_a11y_ok">✓ 无障碍服务已开启，可以用了</string>
+    <string name="guide_a11y_todo">○ 还没开启无障碍服务 —— 这是跳跳工作的前提</string>
+    <string name="guide_brand_title">各品牌怎么开（照着点就行）</string>
+    <string name="guide_brand_body"><b>小米 / Redmi（HyperOS、MIUI）</b>\n设置 → 更多设置 → 无障碍 → 视觉 → 已下载的服务 → 跳跳。\n开关是灰的或提示「受限制的设置」：先在 应用信息 → 右上角 ⋮ → 允许受限制的设置，再回来开。\n\n<b>华为（EMUI，非鸿蒙）</b>\n设置 → 辅助功能 → 无障碍 → 已安装的服务 → 跳跳。\n\n<b>荣耀（MagicOS）</b>\n设置 → 辅助功能 → 无障碍 → 已下载的服务 → 跳跳。\n\n<b>vivo（OriginOS / Funtouch）</b>\n设置 → 快捷与辅助 → 无障碍 → 已下载的服务 → 跳跳；再到 i 管家 → 应用管理 → 自启动 放行。\n\n<b>OPPO / 一加（ColorOS）</b>\n设置 → 系统设置 → 无障碍 → 已下载的服务 → 跳跳；自启动在 手机管家 → 权限隐私 → 自启动管理。\n\n<b>三星（One UI）</b>\n设置 → 辅助功能 → 已安装的服务 → 跳跳。\n\n其它品牌：都在「设置 → 无障碍 / 辅助功能」里，只是叫法不同（已安装的服务、已下载的服务）。</string>
+    <string name="guide_dev_title">开发者模式（可选，绝大多数人不用开）</string>
+    <string name="guide_dev_body">只在两种情况下需要：想在电脑上看日志（USB 调试），或想关掉系统动画来排查「跳过慢半拍」。\n\n<b>开启方法：进「关于手机」连点版本号 7 次</b>\n小米：设置 → 我的设备 → 全部参数与信息 → 连点「HyperOS / MIUI 版本」\n华为 EMUI：设置 → 关于手机 → 连点「版本号」\nvivo：设置 → 系统管理 → 关于手机 → 连点「软件版本号」\nOPPO：设置 → 关于本机 → 连点「版本号」\n三星：设置 → 关于手机 → 软件信息 → 连点「编译编号」\n\n跳跳在普通模式下就能用，开发者选项只是为了排查问题。</string>
+    <string name="guide_check_title">本机自检</string>
+    <string name="guide_done">开始使用</string>
+    <string name="guide_privacy">跳跳不联网、不上报、不截屏；记忆规则只保存控件 id / 文案 / 相对位置。\n作者 HAN WEI · 本地离线运行</string>
+
     <string name="ob_title">欢迎使用跳跳</string>
     <string name="ob_subtitle">三步设置，让开屏广告自动消失</string>
     <string name="author_name">作者：HAN WEI</string>

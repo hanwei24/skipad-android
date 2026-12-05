@@ -36,6 +36,10 @@ class MainAdapter(
         fun onDiagChanged(enabled: Boolean)
         fun onThemeChanged(mode: Int)
         fun onStyleChanged(glass: Boolean)
+        fun onGlassMotionChanged(motion: Int)
+        fun onPickBackground()
+        fun onClearBackground()
+        fun onBackgroundDimChanged(level: Int)
         fun onScanNow()
         fun onShowLogs()
         fun onShowFails()
@@ -86,9 +90,12 @@ class MainAdapter(
         return if (viewType == TYPE_HEADER) {
             val b = ItemHeaderBinding.inflate(inflater, parent, false)
             headerBinding = b
+            decorateGlass(b.root)
             HeaderHolder(b)
         } else {
-            AppHolder(ItemAppBinding.inflate(inflater, parent, false))
+            val b = ItemAppBinding.inflate(inflater, parent, false)
+            decorateGlass(b.root)
+            AppHolder(b)
         }
     }
 
@@ -119,6 +126,28 @@ class MainAdapter(
             b.tgStyle.addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (!isChecked) return@addOnButtonCheckedListener
                 callbacks.onStyleChanged(checkedId == R.id.btnStyleGlass)
+            }
+
+            b.tgMotion.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val motion = when (checkedId) {
+                    R.id.btnMotionOff -> LiquidGlass.MOTION_OFF
+                    R.id.btnMotionSoft -> LiquidGlass.MOTION_SOFT
+                    else -> LiquidGlass.MOTION_VIVID
+                }
+                callbacks.onGlassMotionChanged(motion)
+            }
+
+            b.btnPickBg.setOnClickListener { callbacks.onPickBackground() }
+            b.btnClearBg.setOnClickListener { callbacks.onClearBackground() }
+            b.tgBgDim.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val level = when (checkedId) {
+                    R.id.btnDimLow -> 0
+                    R.id.btnDimHigh -> 2
+                    else -> 1
+                }
+                callbacks.onBackgroundDimChanged(level)
             }
 
             b.tgTheme.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -152,8 +181,76 @@ class MainAdapter(
 
     // ------------------------------------------------------------------ 绑定
 
+    /**
+     * 官方版本校验 + 更新方式的界面绑定。
+     *
+     * 这里只做「展示」和「引导」，真正的拦截在 SkipAdService：
+     * 非官方签名的包连一次点击都不会执行。界面必须把这件事说清楚，
+     * 因为用户看到「不工作了」时第一反应会以为是应用坏了。
+     */
+    private fun bindOfficial(b: ItemHeaderBinding) {
+        val ctx = b.root.context
+        val verdict = Integrity.check(ctx)
+
+        if (verdict.trusted) {
+            b.tvOfficialTitle.setText(R.string.official_ok)
+            b.tvOfficialTitle.setTextColor(ctx.getColor(R.color.ok))
+            b.vOfficialDot.backgroundTintList = ColorStateList.valueOf(ctx.getColor(R.color.ok))
+            b.tvOfficialFp.text = ctx.getString(R.string.official_fp_label, verdict.fingerprint)
+            b.tvOfficialHint.setText(R.string.official_hint)
+            b.tvOfficialHint.setTextColor(ctx.getColor(R.color.text_secondary))
+            b.tvOfficialWarn.visibility = android.view.View.GONE
+            // 顶部徽标：低调的一行，官方版不需要刷存在感
+            b.tvHeroOfficial.setText(
+                ctx.getString(R.string.official_hero_ok, Integrity.OFFICIAL_FINGERPRINT_DISPLAY)
+            )
+            b.tvHeroOfficial.setTextColor(ctx.getColor(R.color.on_hero_soft))
+            b.tvHeroOfficial.setTypeface(null, android.graphics.Typeface.NORMAL)
+        } else {
+            // 红点 + 红标题 + 红底警告条：一眼就知道出事了
+            b.tvOfficialTitle.setText(R.string.official_bad)
+            b.tvOfficialTitle.setTextColor(ctx.getColor(R.color.danger))
+            b.vOfficialDot.backgroundTintList = ColorStateList.valueOf(ctx.getColor(R.color.danger))
+            b.tvOfficialFp.text = ctx.getString(R.string.official_fp_label, verdict.fingerprint)
+            b.tvOfficialHint.setText(verdict.reason)
+            b.tvOfficialHint.setTextColor(ctx.getColor(R.color.danger))
+            b.tvOfficialWarn.visibility = android.view.View.VISIBLE
+            // 顶部徽标：蓝底上红字不好读，用白色粗体 + ⚠ 抢注意力
+            b.tvHeroOfficial.setText(R.string.official_hero_bad)
+            b.tvHeroOfficial.setTextColor(ctx.getColor(R.color.on_hero))
+            b.tvHeroOfficial.setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+
+        // 更新链接：没有网络权限，所以只提供「复制」和「交给别的应用打开」
+        b.tvUpdateLink.text = Integrity.OFFICIAL_LINK.removePrefix("https://")
+        b.btnCopyLink.setOnClickListener {
+            runCatching {
+                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                cm?.setPrimaryClip(
+                    android.content.ClipData.newPlainText("跳跳更新地址", Integrity.OFFICIAL_LINK)
+                )
+            }
+            android.widget.Toast.makeText(ctx, R.string.update_copied, android.widget.Toast.LENGTH_SHORT).show()
+        }
+        b.btnOpenLink.setOnClickListener {
+            val ok = runCatching {
+                ctx.startActivity(
+                    android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse(Integrity.OFFICIAL_LINK)
+                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                true
+            }.getOrDefault(false)
+            if (!ok) {
+                android.widget.Toast.makeText(ctx, R.string.update_open_failed, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun bindStatus(b: ItemHeaderBinding) {
         val ctx = b.root.context
+        bindOfficial(b)
         val color: Int
         val textId: Int
         val hintId: Int
@@ -173,8 +270,16 @@ class MainAdapter(
 
             else -> {
                 color = ctx.getColor(R.color.danger)
-                textId = R.string.status_off
-                hintId = R.string.open_settings_hint
+                // 「从没开过」和「开过但被系统解绑了」要分开说。
+                // 覆盖安装新版本时系统会把本包从 enabled_accessibility_services 里删掉，
+                // 界面原来显示「未开启」，用户会以为自己明明开过、是应用坏了。
+                if (Prefs.everBound(ctx)) {
+                    textId = R.string.status_revoked
+                    hintId = R.string.status_revoked_hint
+                } else {
+                    textId = R.string.status_off
+                    hintId = R.string.open_settings_hint
+                }
             }
         }
 
@@ -183,15 +288,16 @@ class MainAdapter(
         b.vDot.backgroundTintList = ColorStateList.valueOf(color)
         b.tvHint.setText(hintId)
         b.tvHint.setTextColor(
-            if (serviceState == SkipAdService.State.ENABLED_NOT_RUNNING) color
+            if (serviceState == SkipAdService.State.ENABLED_NOT_RUNNING ||
+                (serviceState == SkipAdService.State.OFF && Prefs.everBound(ctx))
+            ) color
             else ctx.getColor(R.color.text_secondary)
         )
 
         // 只有真的跳不过过，才打扰用户
         val fails = FailLog.recent(ctx)
         if (fails.isEmpty()) {
-            b.tvFailBanner.visibility = android.view.View.GONE
-        } else {
+            b.tvFailBanner.visibility = android.view.View.GONE        } else {
             b.tvFailBanner.visibility = android.view.View.VISIBLE
             b.tvFailBanner.text = "最近有 ${fails.size} 个应用跳不过，点此查看详情"
             b.tvFailBanner.setOnClickListener { callbacks.onShowFails() }
@@ -230,6 +336,40 @@ class MainAdapter(
         if (b.tgStyle.checkedButtonId != styleId) {
             b.tgStyle.check(styleId)
         }
+
+        // 动效档位只在液态玻璃下才有意义
+        b.tvMotionTitle.visibility = if (Prefs.glass(ctx)) android.view.View.VISIBLE else android.view.View.GONE
+        b.tgMotion.visibility = if (Prefs.glass(ctx)) android.view.View.VISIBLE else android.view.View.GONE
+        b.tvStyleHint.setText(
+            if (Prefs.glass(ctx)) R.string.style_hint_new else R.string.style_hint
+        )
+        // 个性化：背景图 + 强度
+        val hasBg = Prefs.bgUri(ctx) != null
+        b.btnClearBg.isEnabled = hasBg
+        b.btnClearBg.alpha = if (hasBg) 1f else 0.4f
+        b.tvBgState.setText(if (hasBg) R.string.bg_custom_in_use else R.string.bg_preset_in_use)
+        val dimId = when (Prefs.bgDim(ctx)) {
+            0 -> R.id.btnDimLow
+            2 -> R.id.btnDimHigh
+            else -> R.id.btnDimMid
+        }
+        if (b.tgBgDim.checkedButtonId != dimId) b.tgBgDim.check(dimId)
+
+        val motionId = when (LiquidGlass.motion(ctx)) {
+            LiquidGlass.MOTION_OFF -> R.id.btnMotionOff
+            LiquidGlass.MOTION_SOFT -> R.id.btnMotionSoft
+            else -> R.id.btnMotionVivid
+        }
+        if (b.tgMotion.checkedButtonId != motionId) {
+            b.tgMotion.check(motionId)
+        }
+    }
+
+    /** 液态玻璃：给这棵视图树里的圆角卡片盖上会动的玻璃层。 */
+    private fun decorateGlass(root: android.view.View) {
+        val ctx = root.context
+        if (!Prefs.glass(ctx)) return
+        runCatching { GlassSheenView.decorate(root, LiquidGlass.motion(ctx)) }
     }
 
     private inline fun bindSwitch(

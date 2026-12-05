@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 给卡片打的标记：这行卡片已经盖过液态玻璃层 -->
+    <item name="glass_sheen_tag" type="id" />
+</resources>

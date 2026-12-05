@@ -89,22 +89,51 @@ object DeviceProfile {
         }
 
         /**
-         * 坐标兜底的候选落点（归一化到整块屏幕）。
+         * 坐标兜底的候选落点。
          *
-         * 不是平均分布猜的：第一条落在「状态栏下方一点点」的右上角，这是开屏广告
-         * 跳过键最常见的锚点；第二条往下让一个按钮高度；第三条是底部右侧（部分
-         * 信息流广告把关闭放在右下）。
+         * v1.21.4：改成**「距内容区右上角的 dp 偏移」**，不再用屏高百分比。
+         *
+         * 为什么必须用 dp：广告 SDK 的「跳过」是按 dp 定边距的常量，不随机型变。
+         * 用百分比时，只要屏幕高矮或比例一变，整组点就会整体漂走：
+         *   模拟平板 2560×1600（168px 状态栏占 10.5%）→ 旧算法 y=209，而跳过键在 98~157，5 发全空；
+         *   本机横屏 3200×1440 也一样偏。
+         *
+         * 真机实测的两个样本（Xiaomi 14 Pro / 3.5x）：
+         *   网盘  跳过键 [1150,182 → 1374,280]  → 距右边 19dp、距状态栏 4dp、高 28dp
+         *   迅雷  跳过键 [1139,196 → 1398,315]  → 距右边 12dp、距状态栏 8dp、高 34dp
+         *
+         * 两者**共同覆盖区**是「距右边 19~83dp、距状态栏 8~32dp」。
+         * 第一发取这个共同区的中心 (40dp, 15dp)，两种 SDK 都能命中；
+         * 其余四发围绕它散开，覆盖自绘广告往里缩 / 偏下的情形，最后一发扫底部右侧。
+         *
+         * 顶部偏移仍要夹在 [4.5%, 6%] 屏高：横屏时 insets 会变成 0，
+         * 小屏/平板上又会沿用竖屏那个值，都不靠谱。
          */
         fun anchors(): List<FloatArray> {
             val content = contentRect()
-            val top = content.top.toFloat()
-            val usableH = content.height().toFloat().coerceAtLeast(1f)
-            val x1 = screenW * 0.90f
-            val x2 = screenW * 0.93f
+            val d = density.coerceAtLeast(1f)
+            val top = content.top.toFloat().coerceIn(screenH * 0.045f, screenH * 0.060f)
+            val bottomLimit = (screenH - bottomInset).coerceAtLeast(1).toFloat()
+            val right = screenW.toFloat()
+
+            fun dp(v: Float) = v * d
+            // 夹进屏幕，避免极小的屏 + 大 dp 算出负坐标
+            fun at(x: Float, y: Float) = floatArrayOf(
+                x.coerceIn(1f, right - 1f),
+                y.coerceIn(1f, bottomLimit - 1f)
+            )
+
             return listOf(
-                floatArrayOf(x1, top + usableH * 0.030f),
-                floatArrayOf(x2, top + usableH * 0.075f),
-                floatArrayOf(x1, content.bottom - usableH * 0.045f)
+                // ① 两种 SDK 的共同覆盖区中心 —— 竖屏/横屏/平板都命中
+                at(right - dp(40f), top + dp(15f)),
+                // ② 更贴右上角（迅雷这类往外画的）
+                at(right - dp(22f), top + dp(9f)),
+                // ③ 往左缩（素材居中、跳过键跟着素材内缩的）
+                at(right - dp(60f), top + dp(22f)),
+                // ④ 往下让（跳过键在第二行、或带副标题的）
+                at(right - dp(30f), top + dp(32f)),
+                // ⑤ 底部右侧（部分信息流/插屏把关闭放右下）
+                at(right - dp(40f), bottomLimit - dp(60f))
             )
         }
 

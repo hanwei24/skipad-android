@@ -17,10 +17,14 @@
     <color name="block_bg">#0A000000</color>
 
     <!-- 液态玻璃 -->
-    <color name="glass_card">#B8FFFFFF</color>
-    <color name="glass_border">#80FFFFFF</color>
-    <color name="glass_blob_a">#593D6BFF</color>
-    <color name="glass_blob_b">#40FF7BD5</color>
+    <color name="glass_card">#66FFFFFF</color>
+    <color name="glass_border">#5CFFFFFF</color>
+    <color name="glass_blob_a">#70406BFF</color>
+    <color name="glass_blob_b">#59FF7BD5</color>
+    <color name="glass_sweep">#14FFFFFF</color>
+    <!-- 玻璃底材：饱和的靛蓝→藕紫，模拟"玻璃后面有彩光"，不依赖系统壁纸 -->
+    <color name="glass_base_top">#FF2A2E6E</color>
+    <color name="glass_base_bottom">#FF2B1B46</color>
 
     <color name="text_primary">#FF11131A</color>
     <color name="text_secondary">#FF69718A</color>

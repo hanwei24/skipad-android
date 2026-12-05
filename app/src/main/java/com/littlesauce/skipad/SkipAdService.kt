@@ -57,15 +57,65 @@ class SkipAdService : AccessibilityService() {
         /** 窗口进入后多久算「动画结束、bounds 可信」。 */
         private const val STABLE_WINDOW_MS = 450L
         /** 超过这个时间还没见到任何广告信号、且页面很"满"，就认定是应用主界面，停止扫描。 */
-        private const val MAIN_PAGE_GUARD_MS = 1200L
+        private const val MAIN_PAGE_GUARD_MS = 2200L
+        /**
+         * 冷启动（从桌面点图标进来）时，主界面收工要往后推。
+         *
+         * 百度网盘这类应用是「先把首页画出来，1~3 秒后首页之上再盖一层广告浮层」，
+         * 首页一出来就 1.2 秒收工，等于在广告出现之前就放弃了。
+         */
+        private const val COLD_START_GUARD_MS = 3200L
+        /** 页面上带着整屏广告壳（哪怕暂时没内容）时，收工再往后推一点。 */
+        private const val SHELL_GUARD_MS = 4500L
+        /**
+         * 冷启动链的有效期。
+         *
+         * 真机实测（百度网盘 13.38.5 / 08:26:53）：
+         *   桌面 → `SplashAdActivity`（225ms 就关）→ `MainActivity` → **约 3 秒后**
+         *   广告才把「跳过 5」渲染进无障碍树（[1150,182 → 1374,280]）。
+         *
+         * 交棒这一次窗口切换以前被算成「应用内换页」，窗口预算从 10 秒砍到 2.5 秒，
+         * 于是我们 2.5 秒就收工，等不到 3 秒才出现的跳过键 —— 日志里就是
+         * 「窗口 2500ms … 扫描30次 命中=false 最高分=0」。
+         * 所以冷启动链上的同包换窗，必须继续按冷启动的预算走。
+         */
+        private const val COLD_CHAIN_MS = 5000L
+        /**
+         * 「广告壳里已经有内容」时，本轮扫描窗口至少要撑到这里。
+         *
+         * 浮层广告（百度网盘那种）出现得比跳过键早得多：实测 1.7 秒壳里有内容、
+         * 约 3 秒才把「跳过 5」渲染进树、兜底盲点要到 3.5 秒才该打。
+         * 应用内换页的默认窗口只有 2.5 秒，到点就停，后面两步全等不到。
+         */
+        private const val SHELL_BLIND_DEADLINE_MS = 7000L
         /** 刚跳完广告后，紧接着的那个窗口只扫这么久（防止在应用内部误点）。 */
         private const val POST_AD_WINDOW_MS = 1200L
         /** 同一应用内部换页面时只扫这么久（开屏广告只在启动/刻意跳转时出现，没必要扫 10 秒）。 */
         private const val IN_APP_WINDOW_MS = 2500L
         private const val CLICK_COOLDOWN_MS = 1200L
+        /**
+         * 盲点（坐标兜底）打完之后的静默期。
+         *
+         * 为什么单独一条：盲点没有「点击是否生效」的回执，只能靠事后看广告有没有消失。
+         * 而广告关闭 → 应用主界面露出来，这个切换在无障碍树里往往晚半拍。
+         * 这期间如果按 0.9s 的节拍补下一发，就会打在**刚露出来的应用界面**上
+         * （用户反馈：跳过在右上角，跳完之后紧接着点开了同位置的「我的」）。
+         *
+         * 900ms 刚好覆盖「点击生效 + 界面切换 + 树刷新」这一段，同时不耽误
+         * 「第一发打空、还要补发」的正常情况（打空时广告特征还在，结算会放行下一发）。
+         */
+        private const val BLIND_SILENCE_MS = 900L
         private const val SAME_TARGET_GUARD_MS = 3000L
         /** 点完之后多久回头确认「按钮真的没了」，确认过了才写进记忆。 */
         private const val LEARN_VERIFY_MS = 1200L
+        /**
+         * 单次扫描的时间预算。
+         *
+         * 90ms 时真机上一个稍大的界面（百度网盘首页 1000+ 节点）根本走不完，
+         * 日志里是「节点=42 超时=true」，跳过键排在树的后半段就永远看不到。
+         */
+        private const val SCAN_BUDGET_MS = 280L
+
         /** 现场录制的采样时间点（毫秒）。广告一般 1~3 秒内出现，所以前密后疏。 */
         private val DIAG_DELAYS = longArrayOf(250, 600, 1000, 1500, 2200, 3000, 4200)
 
@@ -205,6 +255,15 @@ class SkipAdService : AccessibilityService() {
     private var adContainerNow = false
     /** 最近一拍是否仍是空白启动页。 */
     private var blankPageNow = false
+    /** 盲点真正点下去的那一下：用于事后判断「是哪一发、点在哪个点」起效了。 */
+    private var blindClassAtFire: String? = null
+    /** 盲点打出去时是哪个应用：跨应用切换不能算作「这一发有效」。 */
+    private var blindPkgAtFire: String? = null
+    private var blindFireX = -1f
+    private var blindFireY = -1f
+    private var blindFireIdx = 0
+    private var blindFireAt = 0L
+
     /** 最近一拍页面上的广告字样 / 跳过字样（用于判断"这到底是不是广告页"）。 */
     private var adLabelNow = false
     private var skipWordNow = false
@@ -219,12 +278,37 @@ class SkipAdService : AccessibilityService() {
     private var maxTierSeen = ""
     /** 本轮窗口已确认是应用主界面，不再被内容变化事件重新拉起扫描。 */
     private var windowGaveUp = false
+    /** 「放弃了又重新开」的次数：限 2 次，防止持续刷窗口事件的页面变成死循环。 */
+    private var gaveUpRestarts = 0
+    /** 「这是浮层、别看它」只记一次，避免系统浮层刷日志。 */
+    private var overlayLogged = false
     /** 「页面不像广告，跳过点击」只记一次，避免刷日志。 */
     private var clickBlockedLogged = false
+    /** 本轮是不是「从桌面点图标冷启动」进来的（决定主界面收工要不要往后推）。 */
+    private var coldStartWindow = false
+    /** 冷启动链的有效期：同包换窗时，只要还在这个时间点之前就继续算冷启动。 */
+    private var coldChainUntil = 0L
+    /** 最近一拍：页面上有整屏广告壳 / 壳里已经出现跳过类候选。 */
+    private var adShellNow = false
+    private var adOverlayNow = false
+    /** 整屏广告壳里是否有内容（广告是否真的在显示）。 */
+    private var adShellContentNow = false
+    private var sawAdShellContent = false
+    /** 见过整屏广告壳但壳里是空的 —— 「先空后有内容」才是广告真的在加载。 */
+    private var sawAdShellEmpty = false
+    /** 本轮是否见过广告壳（累积），用来判断「这个应用的开屏是浮层形式」。 */
+    private var sawAdShell = false
+    private var sawAdOverlay = false
 
     /** 上一次成功跳过的时间与包名：刚跳完紧接着切换的窗口只扫一小会儿，避免在应用内部继续点。 */
     private var lastSkipPkg: String? = null
     private var lastSkipAt = 0L
+    /** 「刚跳过、本窗口不许盲点」只记一次日志，避免刷屏。 */
+    private var postAdSkipLogged = false
+
+    /** 这个应用的广告刚刚被我们跳过（跨窗口有效）→ 现在不许再盲点。 */
+    private fun justSkippedRecently(now: Long): Boolean =
+        lastSkipPkg != null && lastSkipPkg == activePkg && now - lastSkipAt < POST_AD_WINDOW_MS
 
     // 最近一次目标应用的识别快照（用户切回跳跳后仍可查看）
     private var snapshotPkg: String? = null
@@ -246,6 +330,14 @@ class SkipAdService : AccessibilityService() {
     /** 系统把我们的手势取消了（能力位缺失 / ROM 限制）→ 之后不再浪费动作。 */
     private var gestureBroken = false
 
+    /**
+     * 签名校验是否通过。
+     *
+     * 这是「改包就别想用」的开关：false 时整个服务不扫描、不点击。
+     * 不是提示，是硬闸门 —— 二次打包的人改代码也没用，改完要重签，重签指纹又变。
+     */
+    private var trusted = false
+
     private var screenW = 0
     private var screenH = 0
 
@@ -263,6 +355,21 @@ class SkipAdService : AccessibilityService() {
         connected = true
         instance = this
 
+        // 防二次打包的第一道闸：签名不是官方的，这个服务什么也不做。
+        //
+        // 无障碍服务能读屏 + 模拟点击，被改包加料之后危害极大（能点转账、能读密码框）。
+        // 所以非官方包不是「提示一下」，而是**彻底不工作** —— 这样改包就没有意义了。
+        val verdict = Integrity.check(this, deep = true)
+        trusted = verdict.trusted
+        if (!trusted) {
+            DebugLog.add("SEC", "签名校验未通过（指纹 ${verdict.fingerprint}）：${verdict.reason}")
+            removeBubble()
+            return
+        }
+        if (verdict.suspicious) {
+            DebugLog.add("SEC", "环境异常（疑似调试器/注入框架），功能照常但已记录")
+        }
+
         // 注意：这里刻意不再 setServiceInfo。
         // 之前在这里覆盖 serviceInfo 会把 XML 里声明的 capabilities
         // （CAN_PERFORM_GESTURES 0x10）和事件订阅搞坏，导致服务绑定成功
@@ -272,6 +379,10 @@ class SkipAdService : AccessibilityService() {
         refreshScreenSize()
         Prefs.initDefaults(this)
         Prefs.migrateForFlavor(this)
+        // 记下「曾经成功连接过」：覆盖安装 / 被强停之后系统会把本包从
+        // enabled_accessibility_services 里删掉，界面要靠这个标记把
+        // 「从没开过」和「被系统关掉了」区分开。
+        Prefs.setEverBound(this)
         // 记忆规则换过一次判定口径：老规则里有「只有 viewId 没有文案」的猜测，清一次
         if (Prefs.learnedSchema(this) < 2) {
             Learned.clear(this)
@@ -404,10 +515,17 @@ class SkipAdService : AccessibilityService() {
         val isSelfTest = cls?.contains("AdTestActivity") == true
         if (pkg == packageName && !isSelfTest) {
             // 正在扫自己的靶子页时，HyperOS 会再抛一个 FrameLayout 窗口事件；
+            // 正在扫自己的靶子页时，HyperOS 会再抛一个 FrameLayout 窗口事件；
             // 这时候不能 stopScan，否则靶子页的扫描会被自己打断。
-            // 但扫描已经结束（例如退出后又重新进入靶子页）时要清掉窗口缓存，
-            // 否则会一直被当成「同一个窗口」而不再重扫。
-            if (activePkg == packageName && scanning) return
+            //
+            // v1.20.1：这个豁免必须收窄到「靶子页刚开、同一轮扫描的头 600ms」。
+            // 原来写成 `activePkg == packageName && scanning` 就 return，
+            // 结果靶子页结束、回到跳跳主页时也被当成「同一类包装层事件」放过去了：
+            // 扫描不停、sawBlankPage 不重置，最后在**跳跳自己的主页**上打盲点
+            // （实测 BLIND (1339,395) 落在主页右上角，是真误点）。
+            val selfTestBoot = activeClass?.contains("AdTestActivity") == true && scanning &&
+                    SystemClock.uptimeMillis() - windowStartAt < 600L
+            if (selfTestBoot) return
             flushDiag("切到跳跳自身")
             stopScan()
             activePkg = null
@@ -425,6 +543,22 @@ class SkipAdService : AccessibilityService() {
         if (pkg in SYSTEM_PKGS) return
 
         if (pkg in IGNORED_PKGS || pkg in launchers) {
+            // v1.21.2 真机踩到：MIUI 安全中心的**悬浮窗**（`securitycenter/.FloatingWindow`，
+            // TYPE_SYSTEM_ALERT 那一类）会发一个 pkg=com.miui.securitycenter 的窗口事件。
+            // 它盖在应用上面，但真正的前台窗口还是那个应用 —— 旧代码把它当成
+            // 「用户离开了应用」，于是 stopScan() + activePkg=null，底下的开屏广告
+            // 从此不再被扫，表现就是「这个应用偶尔跳不过」。
+            // 判断依据不能只看事件包名，要看 active window 到底是谁。
+            val realActive = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            if (realActive != null && activePkg != null &&
+                realActive == activePkg && realActive != pkg
+            ) {
+                if (!overlayLogged) {
+                    overlayLogged = true
+                    DebugLog.add("EVT", "$pkg 是浮层（前台仍是 $realActive），继续扫")
+                }
+                return
+            }
             if (activePkg != null) DebugLog.add("EVT", "离开应用到 $pkg")
             stopScan()
             activePkg = null
@@ -436,11 +570,63 @@ class SkipAdService : AccessibilityService() {
             return
         }
 
-        val windowChanged = pkg != activePkg || (cls != null && cls != activeClass)
+        // v1.21.2：`windowGaveUp` 也要能触发新一轮。
+        // 真机压测抓到：同一个 Activity 里第二次出现广告（或者从后台切回来），
+        // 包名和类名都没变，于是被当成「还是同一个窗口」，沿用上一轮的
+        // 「已判定是应用主界面」状态 —— 新事件一到就立刻收工，
+        // 广告 1 秒后才盖上来，永远等不到（日志：窗口事件后 115ms 就「停止扫描」）。
+        // 重开次数限一下，避免某个持续刷窗口事件的页面把它变成死循环。
+        val sameWindow = pkg == activePkg && (cls == null || cls == activeClass)
+        // 以下两种情况都要重开一轮：
+        //   ① 上一轮已经判定「这是应用主界面」放弃了 → 页面可能换了内容
+        //   ② 上一轮的窗口时间已经用完（deadline 过了）→ 这其实是一个新窗口，
+        //      只是包名和类名碰巧和上一个一样。不重开的话 windowStartAt 还是旧的，
+        //      第一拍 `now - windowStartAt > guardMs` 立刻成立，114ms 就收工了
+        //      （压测 revoke 段实测：窗口事件后 114ms「已是应用主界面，停止扫描」）。
+        val now0 = SystemClock.uptimeMillis()
+        val staleWindow = sameWindow && deadline > 0L && now0 > deadline
+        val reviveByGiveUp = sameWindow && (windowGaveUp || staleWindow) && gaveUpRestarts < 2
+        val windowChanged = !sameWindow || reviveByGiveUp
+
+        val prevPkg = activePkg
 
         if (windowChanged) {
             // 新的应用或同一应用里换了一个页面 → 重新开一轮扫描窗口。
             // 只按包名判断会漏掉「应用内二次跳转看到的插屏/开屏广告」。
+            // 上一拍在桌面/系统界面 → 这次是「点图标冷启动」，开屏广告可能会晚到。
+            //
+            // v1.21.1：冷启动链延续。百度网盘真机是
+            //   SplashAdActivity（225ms 就关）→ MainActivity → 约 3 秒后广告才渲染出「跳过 N」。
+            // 原来这个交棒被当成「同应用换页」，窗口从 10 秒砍到 2.5 秒，
+            // 跳过键还没出现就已经收工了（08:26 实测：命中=false 最高分=0）。
+            // 现在：上一窗是冷启动来的、还没跳成功、且离冷启动不到 COLD_CHAIN_MS，
+            // 就继续按冷启动的预算扫。
+            val nowMs = SystemClock.uptimeMillis()
+            val prevHit = hitOnce
+            val prevClass = activeClass
+            if (reviveByGiveUp) {
+                gaveUpRestarts++
+                DebugLog.add(
+                    "SCAN",
+                    "$pkg 同一窗口再次出现（第 ${gaveUpRestarts} 次，" +
+                            if (staleWindow && !windowGaveUp) "上一轮窗口已过期）重开一轮"
+                            else "上一轮已放弃）重开一轮"
+                )
+            } else {
+                gaveUpRestarts = 0
+            }
+            val freshCold = pkg != prevPkg &&
+                    (prevPkg == null || prevPkg in launchers || prevPkg in IGNORED_PKGS)
+            val coldChain = pkg == prevPkg && coldStartWindow && !prevHit &&
+                    coldChainUntil > 0L && nowMs <= coldChainUntil
+            coldStartWindow = freshCold || coldChain
+            // 链上后续窗口**不延长**截止时间：冷启动链总共只给 COLD_CHAIN_MS，
+            // 否则一个不停换 Activity 的应用能被无限续期成一直扫 10 秒。
+            coldChainUntil = when {
+                freshCold -> nowMs + COLD_CHAIN_MS
+                coldChain -> coldChainUntil
+                else -> 0L
+            }
             activePkg = pkg
             activeClass = cls
             // 刚跳过广告后的第一个窗口（通常是广告页 → 应用主页）：只扫 1.2 秒，
@@ -448,14 +634,21 @@ class SkipAdService : AccessibilityService() {
             val justSkipped = pkg == lastSkipPkg && SystemClock.uptimeMillis() - lastSkipAt < 3000L
             // 同一应用内部换页面：只扫 2.5 秒。开屏广告只在「启动」或「刻意跳转」时出现，
             // 应用内翻页扫满 10 秒既费电又容易误点。
-            val inApp = pkg == activePkg
+            // 注意这里要用「切换前的包名」：activePkg 上面刚被赋成 pkg，拿它比较永远相等，
+            // 结果所有冷启动都只扫 2.5 秒（日志里一直是「窗口 2500ms」），晚到的广告等不到。
+            val inApp = pkg == prevPkg
             val windowMs = when {
                 justSkipped -> POST_AD_WINDOW_MS
+                // 冷启动链上的窗口一律不缩窗（包含最初的冷启动和随后的交棒）
+                coldStartWindow -> Prefs.windowMs(this)
                 inApp -> IN_APP_WINDOW_MS
                 else -> Prefs.windowMs(this)
             }
             windowStartAt = SystemClock.uptimeMillis()
             deadline = windowStartAt + windowMs
+            if (coldChain) {
+                DebugLog.add("SCAN", "$pkg 冷启动链延续（$prevClass → $cls），本轮仍扫 ${windowMs}ms")
+            }
             if (justSkipped) DebugLog.add("SCAN", "$pkg 刚跳完广告，本轮只扫 ${windowMs}ms")
             lastHitSig = null
             hitOnce = false
@@ -474,12 +667,21 @@ class SkipAdService : AccessibilityService() {
             maxTierSeen = ""
             windowGaveUp = false
             clickBlockedLogged = false
+            overlayLogged = false
+            postAdSkipLogged = false
             autoTier = -1
             pendingVerifyAt = 0L
             lastLabel = null
             forceGesture = false
             verifyTried = false
             sawAdPage = false
+            adShellNow = false
+            adOverlayNow = false
+            sawAdShell = false
+            sawAdOverlay = false
+            adShellContentNow = false
+            sawAdShellContent = false
+            sawAdShellEmpty = false
             scanning = false
             refreshScreenSize()
             learnedRule = if (Prefs.learn(this)) Learned.get(this, pkg) else null
@@ -498,6 +700,20 @@ class SkipAdService : AccessibilityService() {
     }
 
     private fun isPkgEnabledChecked(pkg: String): Boolean = Prefs.isPkgEnabled(this, pkg)
+
+    /**
+     * 窗口类名像不像广告页。
+     *
+     * 百度网盘：`com.baidu.netdisk.advertise.ui.SplashAdActivity`
+     * 其它常见：`.splash.SplashActivity` / `xxx.InterstitialAdActivity`
+     * 只认这几种强特征词，避免把 `MainActivity` 之类误判。
+     */
+    private fun classLooksLikeAd(cls: String?): Boolean {
+        val c = cls?.lowercase(Locale.ROOT) ?: return false
+        return c.contains("splashad") || c.contains("splash_ad") ||
+                c.contains("advertise") || c.contains("interstitial") ||
+                (c.contains("splash") && !c.contains("launcher"))
+    }
 
     // ------------------------------------------------------------------ 扫描循环
 
@@ -559,8 +775,22 @@ class SkipAdService : AccessibilityService() {
             scanning = false
             return
         }
+        // 第二道闸：每拍都要求「仍是可信安装」。签名缓存在 Integrity 里，这里只是读布尔，
+        // 开销可以忽略；但足够挡住「连上之后再 patch 状态」这类操作。
+        if (!trusted) {
+            scanning = false
+            return
+        }
         tickCount++
-        if (now < clickCooldownUntil) return
+        // 冷却期只封住「点击」，不再整拍跳过扫描。
+        //
+        // v1.21.4：原来是 `if (now < clickCooldownUntil) return`，整拍都不跑 ——
+        // 于是冷却期内 adContainerNow / blankPageNow / adShellContentNow 全部停在
+        // 点击前那一拍的值。盲点结算正是靠这几个标志判断「广告是不是已经没了」，
+        // 拿到旧值就会以为广告还在，接着补第二发 —— 而那时应用主界面已经露出来了，
+        // 第二发就点在主界面右上角（用户反馈：跳过之后紧接着点开了「我的」）。
+        // 现在冷却期照样扫、照样更新状态，只是不派发点击。
+        val cooling = now < clickCooldownUntil
 
         // 开屏广告不一定是活动窗口：摇一摇 / 插屏 / 开屏悬浮层都在独立窗口里。
         // 所以要把所有可交互窗口的根节点都扫一遍。
@@ -581,8 +811,33 @@ class SkipAdService : AccessibilityService() {
         }
 
         val pkg = activePkg ?: return
-        if (screenW == 0 || screenH == 0) refreshScreenSize()
+        // 每拍都量一次屏幕尺寸。
+        //
+        // v1.21.2 真机踩到：原来只在 onConfigurationChanged 里刷新，
+        // 而旋转/改分辨率时并不保证有配置事件送到无障碍服务 —— 结果 screenW/H
+        // 一直是上一次的旧值（屏幕已经回到 1440×3200，服务还算着 3200×1440），
+        // 整组盲点坐标和角落判定全部建在过期尺寸上。
+        // getRealSize 一次调用很便宜，按 110ms 的节拍做完全无压力。
+        refreshScreenSize()
         roots.firstOrNull()?.let { calibrateFromRoot(it) }
+
+        // 机型配置必须跟着实时屏幕尺寸走。
+        //
+        // v1.21.2 真机踩到：`DeviceProfile` 只在 onServiceConnected / onConfigurationChanged
+        // 时更新，而配置变化事件可能比尺寸真正生效更早到达 —— 于是 profile 里还是旧屏高，
+        // 而 `anchors()` 是按 profile 算的：改分辨率 / 旋转之后整组盲点位置全错
+        // （压力测试：改分辨率那一轮 3 发全打在广告本体上）。
+        // 这里每拍对一次，不一致就重新实测。
+        deviceProfile?.let { p ->
+            if (p.screenW != screenW || p.screenH != screenH) {
+                deviceProfile = DeviceProfile.ensure(this)
+                DebugLog.add(
+                    "CFG",
+                    "机型配置跟随屏幕更新 -> ${screenW}x$screenH" +
+                            " 内容区${deviceProfile?.contentRect()?.height() ?: 0}"
+                )
+            }
+        }
 
         val minScore = autoThreshold(now)
 
@@ -593,6 +848,12 @@ class SkipAdService : AccessibilityService() {
         var blankSeen = false
         var adLabelSeen = false
         var skipWordSeen = false
+        var anyTimeout = false
+        var dupSeen = 0
+        var shellSeen = false
+        var overlaySeen = false
+        var shellContentSeen = false
+        var shellEmptySeen = false
         var maxInteractive = 0
 
         val looseGeo = autoTier >= 2
@@ -603,7 +864,7 @@ class SkipAdService : AccessibilityService() {
         for (root in roots) {
             val res = runCatching {
                 Detector.scan(
-                    root, screenW, screenH, minScore, 90L, pkg, looseGeo, lId, lLabel,
+                    root, screenW, screenH, minScore, SCAN_BUDGET_MS, pkg, looseGeo, lId, lLabel,
                     topInset, bottomInset
                 )
             }.getOrElse {
@@ -614,6 +875,12 @@ class SkipAdService : AccessibilityService() {
             if (res.blankPage) blankSeen = true
             if (res.adLabel) adLabelSeen = true
             if (res.skipWord) skipWordSeen = true
+            if (res.timedOut) anyTimeout = true
+            dupSeen += res.duplicated
+            if (res.adShell) shellSeen = true
+            if (res.adOverlay) overlaySeen = true
+            if (res.adShellContent) shellContentSeen = true
+            if (res.adShellEmpty) shellEmptySeen = true
             if (res.interactive > maxInteractive) maxInteractive = res.interactive
             if (res.top.isNotEmpty()) {
                 val curBest = bestResult?.top?.firstOrNull()?.score ?: -1
@@ -623,6 +890,18 @@ class SkipAdService : AccessibilityService() {
             if (b != null && (best == null || b.score > best.score)) best = b
             // 已经拿到文本级强命中就别再扫其它窗口了，省下的时间用来点
             if (b != null && b.tier == Detector.Tier.STRONG && !b.learned && b.score >= 100) break
+        }
+
+        // 排查用：一拍都没找到候选时，把这一拍的规模打出来（判断是「没节点」还是「节点没被认」）
+        if (bestResult == null && tickCount % 12 == 0) {
+            DebugLog.add(
+                "DBG",
+                "第${tickCount}拍：窗口=${roots.size} 节点=$totalVisited 超时=$anyTimeout 折叠=$dupSeen " +
+                        "壳=$adContainerSeen 壳内容=$shellContentSeen 壳空这次=$shellEmptySeen " +
+                        "壳空累计=$sawAdShellEmpty 冷启=$coldStartWindow 盲点=$smartBlindCount " +
+                        "空页=$blankSeen 广告字样=$adLabelSeen " +
+                        "跳过字样=$skipWordSeen 可交互=$maxInteractive"
+            )
         }
 
         if (bestResult != null) {
@@ -649,15 +928,47 @@ class SkipAdService : AccessibilityService() {
         blankPageNow = blankSeen
         adLabelNow = adLabelSeen
         skipWordNow = skipWordSeen
+        adShellNow = shellSeen
+        adOverlayNow = overlaySeen
+        adShellContentNow = shellContentSeen
+        if (shellContentSeen) sawAdShellContent = true
+        if (shellEmptySeen) sawAdShellEmpty = true
+        if (shellSeen) sawAdShell = true
+        if (overlaySeen) sawAdOverlay = true
+        // 广告真的在加载：同一轮里先见到壳是空的、之后壳里才有内容。
+        // 只有这种「先空后有内容」才敢当作广告在显示；常驻/preload 的空壳不算。
+        val shellLoadingNow = shellContentSeen && sawAdShellEmpty
+
+        // 广告壳在加载 → 把本轮扫描窗口兜到至少 7 秒。
+        //
+        // v1.21.2 真机压测抓到：应用内换页的窗口预算只有 2.5 秒，
+        // 而浮层广告可能 1.7 秒才盖上来、跳过键 3.5 秒才需要兜底 ——
+        // 窗口到点先停了，兜底那一发永远等不到（日志里广告 1.75s 出现、扫描已经收工）。
+        // 只在「确认广告壳在加载」时才延长，不会让普通页面多扫。
+        if (shellLoadingNow || shellContentSeen) {
+            val need = windowStartAt + SHELL_BLIND_DEADLINE_MS
+            if (deadline < need) deadline = need
+        }
 
         // 「这一拍照样像不像广告页」——注意全部用**本拍**信号，不能用累积的 sawAdPage，
         // 否则广告页关掉、同窗口里换成应用主界面之后，仍然会按广告逻辑点。
+        // 广告活动窗口（SplashAdActivity / xxx.advertise.xxx）：类名本身就是硬证据。
+        val classAd = classLooksLikeAd(activeClass)
         val adPageNow = bestResult?.adPage == true
-        val pageAdLike = adPageNow || adContainerNow || blankPageNow || adLabelNow || skipWordNow
-        // 应用主界面：一堆可点控件，且没有任何广告特征
-        val denseAppUi = maxInteractive >= 10 && !adContainerNow && !adLabelNow
+        val pageAdLike = adPageNow || adContainerNow || blankPageNow ||
+                adLabelNow || skipWordNow || adOverlayNow || classAd
+        // 应用主界面：一堆可点控件，且没有任何广告特征。
+        // 注意要把「浮层广告壳」和「广告活动窗口」排除掉：百度网盘的开屏浮层
+        // 就盖在首页之上，整棵树里照样有首页那十几个可点控件。
+        // 「页面上明确写着广告，而且这一拍确实找到跳过类候选 / 跳过字样」——
+        // 这是强证据，不该再被"可交互数多"挡死。
+        // 百度网盘就是被这条挡死的：浮层广告盖在首页上，可交互 13~17 个，
+        // 即使看到「广告」+「跳过 5」也判成"应用主界面"。
+        val adEvidence = adLabelNow && (skipWordNow || best != null)
+        val denseAppUi = maxInteractive >= 10 &&
+                !adContainerNow && !adOverlayNow && !classAd && !adEvidence && !shellLoadingNow
 
-        if (sawAdPage || adContainerNow) {
+        if (sawAdPage || adContainerNow || adOverlayNow) {
             captureAdTree(
                 roots,
                 "pkg=$pkg adPage=$sawAdPage container=$adContainerNow " +
@@ -668,23 +979,81 @@ class SkipAdService : AccessibilityService() {
 
         // 已经确定进的是应用主界面（一堆可点控件、没有任何广告特征）→ 立刻收工，
         // 别再扫、更别再点。几乎所有「已经进应用了还在跳广告」都是这里漏掉的。
-        if (!hitOnce && denseAppUi && now - windowStartAt > MAIN_PAGE_GUARD_MS) {
+        //
+        // v1.19.0：收工时间按场景分档。冷启动后 1~3 秒才盖广告浮层的应用
+        // （百度网盘）如果按 1.2 秒收工，等于在广告出现之前就放弃了。
+        val guardMs = when {
+            classAd -> Long.MAX_VALUE                 // 广告 Activity 里不收工
+            adOverlayNow -> Long.MAX_VALUE            // 已经看到浮层广告，等跳过键
+            adShellContentNow -> Long.MAX_VALUE       // 广告壳里有内容 = 广告在显示，等跳过键
+            adShellNow -> SHELL_GUARD_MS
+            coldStartWindow -> COLD_START_GUARD_MS
+            else -> MAIN_PAGE_GUARD_MS
+        }
+        if (!hitOnce && denseAppUi && now - windowStartAt > guardMs) {
             DebugLog.add("SCAN", "$pkg 已是应用主界面（可交互 $maxInteractive），停止扫描")
             scanning = false
             windowGaveUp = true
             return
         }
 
-        // 盲点后广告真的消失了 → 记住这个应用该用第几发锚点
-        // （空白页也算「还在」：否则点完立刻就会误判成有效）
-        if (pendingBlindAt > 0 && !adContainerNow && !blankPageNow && now - pendingBlindAt < 2600) {
+        // 盲点后「真的换页了」才算这一发有效。
+        //
+        // v1.20.0 收紧：旧逻辑只要容器/空白页消失就记一条「第 N 发有效」。
+        // 真机踩过：迅雷的广告浮层到点自己消失（窗口没换），我们把自己点的
+        // 那一下记成了有效 —— 而实际落点 y=390 在跳过键（196~315）下面，
+        // 于是下次永远从这个**错**的锚点开始，四发全打在空气上。
+        // 现在只认「activity/类名真的换了」这一个信号，并记住那一下的具体坐标。
+        //
+        // v1.21.1：还要求「换页发生在同一个应用里」。
+        // 实测（08:39 splashblind 靶子）：靶子页自己关掉、回落到上一个应用，
+        // 类名也变了，于是把一发盲点记到了**上一个应用**头上
+        // （日志「com.baidu.netdisk 盲点起效 … 已记住这个点」）。
+        // 那是我们自己的靶子页退出，跟刚才那一下点击没关系，记进去就是脏数据。
+        if (pendingBlindAt > 0 && now - pendingBlindAt < 3200) {
             val p = activePkg
-            if (p != null) {
-                BlindMemory.record(this, p, pendingBlindIdx)
-                DebugLog.add("BLIND", "$p 第${pendingBlindIdx + 1}发锚点有效，已记住")
-                diagEvent("盲点第${pendingBlindIdx + 1}发有效，已记住")
+            val sameApp = p != null && p == blindPkgAtFire
+            val pageChanged = sameApp && activeClass != blindClassAtFire
+            // 「广告特征整个没了」也算这一发起效 —— 而且它比 pageChanged 出现得更早。
+            //
+            // 真机反馈的场景：跳过键在右上角，第一发点中了，广告关掉、应用主界面露出来，
+            // 但那一拍的无障碍树还没刷新（或者应用首页常驻 fl_splash_container 这类壳，
+            // 整页判定仍然是「广告容器」），于是第二发又打出去，正好点在主界面右上角的
+            // 「我的 / 消息 / 扫一扫」上 —— 用户看到的就是「跳过了，但紧接着又点开了个页面」。
+            // 三条广告特征同时消失，说明广告确实已经关掉了，立刻收手。
+            val adGone = !adContainerNow && !blankPageNow && !adShellContentNow
+
+            if (pageChanged || (adGone && now - pendingBlindAt > 400)) {
+                if (blindFireX >= 0f && screenW > 0 && screenH > 0 && p != null) {
+                    BlindMemory.record(
+                        this, p, blindFireIdx,
+                        blindFireX / screenW, blindFireY / screenH
+                    )
+                }
+                DebugLog.add(
+                    "BLIND",
+                    "${p ?: "?"} 盲点起效（第${blindFireIdx + 1}发 ${blindFireX.toInt()},${blindFireY.toInt()}）" +
+                            if (pageChanged) "，页面已切换" else "，广告特征已消失"
+                )
+                diagEvent("盲点第${blindFireIdx + 1}发有效，停止补发")
+                pendingBlindAt = 0L
+                // 打中就收工：这是「跳过之后又误点」最关键的一道闸。
+                // 不置 hitOnce 的话，盲点还会按 0.9/1.1s 的节拍继续补发。
+                hitOnce = true
+                // 还要跨窗口生效：广告若是独立 Activity，关掉时会来一个窗口事件，
+                // 而 onWindowChanged 里会把 hitOnce / smartBlindCount 全部重置 ——
+                // 那一重置就会原地再打一发，正好落在刚露出来的应用界面上。
+                // 记下「刚跳过」，让接下来这个窗口彻底不许盲点（见 maybeSmartBlind 开头）。
+                if (p != null) {
+                    lastSkipPkg = p
+                    lastSkipAt = now
+                }
+                val tail = now + 400L
+                if (tail < deadline) deadline = tail
+            } else if (!adContainerNow && !blankPageNow && now - pendingBlindAt > 900) {
+                // 广告没了但页面没换：可能只是广告放完了，不记学习，也不继续打点
+                pendingBlindAt = 0L
             }
-            pendingBlindAt = 0L
         }
 
         lastScanNote = buildString {
@@ -724,10 +1093,18 @@ class SkipAdService : AccessibilityService() {
 
         val hit = best ?: return
 
+        // 冷却期内不点：刚点完的那一下可能正在把界面切走，
+        // 这时候再点同一个位置，落到的往往是新露出来的应用控件。
+        if (cooling) return
+
         // 最后一道闸：只允许在「真的像广告页」的界面上点击。
         //   - 广告页判定 / 广告容器 / 空白启动页 → 放行
+        //   - 广告壳里「先空后有内容」= 广告正在加载 → 放行（v1.21.1：
+        //     百度网盘的跳过键挂在广告壳**外面**，insideAdShell 认不出来，
+        //     整页又因为首页那堆控件被判成应用主界面，于是永远点不下去）
         //   - 只有「广告字样 / 跳过字样」时，还要求页面不是那种一堆控件的应用主界面
         val allowClick = adPageNow || adContainerNow || blankPageNow ||
+                adOverlayNow || classAd || shellLoadingNow ||
                 ((adLabelNow || skipWordNow) && !denseAppUi)
         if (!allowClick) {
             if (!clickBlockedLogged) {
@@ -908,6 +1285,10 @@ class SkipAdService : AccessibilityService() {
      */
     private fun maybeAggressive(now: Long) {
         if (!Prefs.aggressive(this) || hitOnce) return
+        // 冷却期内不补发：上一发可能正在把广告关掉，这时候再点会落到新露出来的应用界面。
+        if (now < clickCooldownUntil) return
+        // 刚跳过这个应用的广告：不许再盲点（跨窗口生效，理由见 maybeSmartBlind）
+        if (justSkippedRecently(now)) return
         // 只有这一轮确实出现过广告页/广告容器才盲点，否则就是在正常应用界面上乱点
         if (!sawAdPage && !adContainerNow) return
         val elapsed = now - windowStartAt
@@ -918,6 +1299,8 @@ class SkipAdService : AccessibilityService() {
                 blindFired[i] = true
                 val a = anchors[i % anchors.size]
                 if (gestureTap(a[0], a[1])) {
+                    // 打完就进静默期，等「广告是不是真的没了」这个结论出来（见 tick 里的结算）
+                    clickCooldownUntil = now + BLIND_SILENCE_MS
                     DebugLog.add(
                         "BLIND",
                         "盲点第${i + 1}发 (${a[0].toInt()}, ${a[1].toInt()})" +
@@ -938,37 +1321,114 @@ class SkipAdService : AccessibilityService() {
     private fun maybeSmartBlind(now: Long) {
         if (!Prefs.smartBlind(this)) return
         if (hitOnce) return
+        // 冷却期内不补发（见 maybeAggressive 里同样的理由）
+        if (now < clickCooldownUntil) return
+        // 刚跳完这个应用的广告 → 这一整个窗口都不许盲点。
+        //
+        // 真机复现（v1.21.4 的 sandwich 靶子）：右上角「跳过」点中后广告壳被移除，
+        // 主界面露出来，同时来了一个窗口事件 —— 而 onWindowChanged 会把
+        // hitOnce / smartBlindCount / 各广告标志全部重置，于是又从第一发打起，
+        // 正好落在主界面同一个位置的「我的」上，把它点开了。
+        // 所以「刚跳过」这个状态必须能跨窗口生效。
+        if (justSkippedRecently(now)) {
+            if (!postAdSkipLogged) {
+                postAdSkipLogged = true
+                DebugLog.add("BLIND", "刚跳过广告，本窗口不再盲点（防点击穿透）")
+            }
+            return
+        }
         val elapsed = now - windowStartAt
-        // 两种可以盲点的页面：
-        //   1) 广告容器（整页 0 可点的空壳）—— 最多 4 发；
-        //   2) 刚启动时的空白页（知乎那种纯图片开屏）—— 只点 1 发，保守。
+        // 三种可以盲点的页面：
+        //   1) 广告容器（整页 0 可点的空壳）—— 迅雷就是这种，跳过键是自绘的；
+        //   2) 刚启动时的空白页（知乎那种纯图片开屏）；
+        //   3) 类名像广告 Activity 的窗口。
         val containerNow = adContainerNow
-        val blankNow = sawBlankPage && elapsed in 3500L..6500L && !blankBlindDone
-        if (!containerNow && !blankNow) return
+        // v1.20.1：空白页用**本拍**信号，不能拿上一轮累积的 sawBlankPage。
+        // 真机踩到：靶子页/开屏页是空的，切回应用主页后累积标志还没清，
+        // 于是在主页上按「空白启动页」又补了一发盲点。
+        // v1.21.1：空白页盲点限定在冷启动链上——窗口预算现在可能长达 10 秒，
+        // 不加这条就会在应用内翻页的加载页上也补点。
+        val blankNow = blankPageNow && coldStartWindow && elapsed in 3000L..6500L && !blankBlindDone
+        val classNow = classLooksLikeAd(activeClass)
+        // 浮层广告（网盘那种）：壳里已经有内容，但跳过键画在 WebView 里读不到。
+        //
+        // v1.21.1 真机实测（百度网盘 13.38.5 / 08:30:10）修正了两件事：
+        //   1) **别急着点**。壳里一有内容就补盲点（1.35 秒）时，「跳过 N」还没渲染进树，
+        //      (1296,258) 落在广告本体上 —— 点下去直接打开了广告主的淘宝 deeplink。
+        //      真机上跳过键大约在 3 秒才出现，所以第一发推迟到 3.5 秒，
+        //      把 3 ~ 3.5 秒这段完整让给「跳过 N」的文本命中。
+        //   2) **壳要先空过**。`fl_ad_container` 是常驻容器，可能预载空 View；
+        //      只有「本轮见过它空、之后才出现内容」才说明广告真的在加载，
+        //      否则在没广告的首页上也会补一发。
+        //
+        // v1.21.2：不再要求「冷启动」。压力测试里这条约束把兜底整个关掉了：
+        //   同包换窗（SplashAd → MainActivity 超过 5 秒）、从最近任务恢复、
+        //   或者中途来过一个系统窗口把 activePkg 置空，coldStartWindow 都是 false，
+        //   于是「壳由空变有内容」这种很硬的信号也被无视 —— 实测 10 轮里漏 8 轮。
+        //   「先空后有内容」本身就足够具体了，冷启动这个前提是多余的；
+        //   误点的防线交给「3.5 秒后才补 + 只补一发」。
+        val shellContentNow = sawAdShellContent && sawAdShellEmpty &&
+                elapsed in 3500L..6500L && smartBlindCount < 1
+        if (!containerNow && !blankNow && !classNow && !shellContentNow) return
         if (now < smartBlindNextAt) return
         if (elapsed < STABLE_WINDOW_MS) return
-        if (smartBlindCount >= 4) return
+        if (smartBlindCount >= 5) return
         val anchors = deviceProfile?.anchors() ?: return
+        val pkg = activePkg ?: ""
 
-        // 这个应用以前第几发有效就从第几发开始试（本地自学习，不需要联网）
-        val startIdx = BlindMemory.preferred(this, activePkg ?: "")
-        val idx = (startIdx + smartBlindCount) % anchors.size
-        val a = anchors[idx]
+        // 这个应用上次是哪一下真的起效了：直接照着那个点打，比"第几发"准
+        val learned = BlindMemory.preferredPoint(this, pkg)
+        val useLearned = learned != null && learned.hits >= 1 && smartBlindCount == 0
+
+        val idx: Int
+        val x: Float
+        val y: Float
+        if (useLearned && learned != null) {
+            idx = learned.index
+            x = learned.relX * screenW
+            y = learned.relY * screenH
+        } else {
+            val startIdx = learned?.index ?: 0
+            idx = (startIdx + smartBlindCount) % anchors.size
+            val a = anchors[idx]
+            x = a[0]
+            y = a[1]
+        }
+
         smartBlindCount++
         if (blankNow && !containerNow) blankBlindDone = true
-        // 第一发等 1.1s 看反应，后面每次隔 1.4s 再补；总共 4 发覆盖到约 4.5s
-        smartBlindNextAt = now + if (smartBlindCount == 1) 1100L else 1400L
+        // 第一发 0.9s 后看反应，之后 1.1s 补一发；五发覆盖到约 5.3s
+        smartBlindNextAt = now + if (smartBlindCount == 1) 900L else 1100L
+        // 打完立刻进静默期：既挡住别处再点，也挡住自己补下一发，
+        // 直到 tick 里结算出「这一发到底有没有把广告打掉」。
+        clickCooldownUntil = now + BLIND_SILENCE_MS
         pendingBlindIdx = idx
         pendingBlindAt = now
-        if (gestureTap(a[0], a[1])) {
+        blindClassAtFire = activeClass
+        blindPkgAtFire = activePkg
+        blindFireIdx = idx
+        blindFireX = x
+        blindFireY = y
+        blindFireAt = now
+
+        if (gestureTap(x, y)) {
             DebugLog.add(
                 "BLIND",
-                (if (blankNow && !containerNow) "空白启动页，" else "广告容器无按钮，") +
-                        "按机型锚点第${smartBlindCount}发 (${a[0].toInt()}, ${a[1].toInt()})"
+                when {
+                    useLearned -> "用记住的点，"
+                    blankNow && !containerNow -> "空白启动页，"
+                    containerNow -> "广告容器无按钮，"
+                    shellContentNow -> "广告壳有内容但读不到跳过键，"
+                    else -> "广告 Activity，"
+                } + (if (useLearned) "" else "第${smartBlindCount}发 ") +
+                        "(${x.toInt()}, ${y.toInt()})" +
+                        " [count=$smartBlindCount cool=${clickCooldownUntil - now}ms " +
+                        "skip=${justSkippedRecently(now)}]"
             )
-            diagEvent("盲点第${smartBlindCount}发 (${a[0].toInt()}, ${a[1].toInt()})")
+            diagEvent("盲点第${smartBlindCount}发 (${x.toInt()}, ${y.toInt()})")
         }
     }
+
 
     // ------------------------------------------------------------------ 点击
 
@@ -985,6 +1445,10 @@ class SkipAdService : AccessibilityService() {
     }
 
     private fun clickCandidate(hit: Detector.Candidate): Boolean {
+        // 第三道闸：真正动手之前再确认一次。放在这里而不是只在 onServiceConnected 里，
+        // 是因为「连上时是官方包」和「点下去那一刻还是官方包」需要分别成立。
+        if (!trusted) return false
+
         // 上一次无障碍点击没生效 → 这次直接走坐标手势
         if (forceGesture) {
             return gestureFallback(hit)
@@ -992,15 +1456,25 @@ class SkipAdService : AccessibilityService() {
 
         var cur: AccessibilityNodeInfo? = hit.node
         var depth = 0
+        val screenArea = screenW.toLong() * screenH.toLong()
         // 不再要求 isClickable：不少广告 SDK 的跳过控件用 onTouch 处理，
         // 但 WebView / 自定义 View 覆盖了 performAccessibilityAction，直接试一次往往就成。
         while (cur != null && depth <= 6) {
-            val done = runCatching {
-                cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            }.getOrDefault(false)
-            if (done) return true
-            if (depth > 0 && cur.isClickable) break
-            cur = cur.parent
+            // 整屏容器（广告壳）绝对不点：百度网盘的 fl_ad_container 是可点的，
+            // 点了就是「打开广告」而不是「跳过广告」。宁可退回坐标点跳过键本身。
+            val r = Rect()
+            runCatching { cur!!.getBoundsInScreen(r) }
+            val huge = screenArea > 0 && r.width().toLong() * r.height().toLong() >= screenArea * 0.30
+            if (!huge) {
+                val done = runCatching {
+                    cur!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                }.getOrDefault(false)
+                if (done) return true
+            } else if (depth > 0) {
+                break
+            }
+            if (depth > 0 && cur!!.isClickable) break
+            cur = runCatching { cur!!.parent }.getOrNull()
             depth++
         }
         return gestureFallback(hit)
@@ -1040,6 +1514,8 @@ class SkipAdService : AccessibilityService() {
     }
 
     private fun gestureTap(x: Float, y: Float): Boolean {
+        // 第四道闸：坐标点击是最后一条路径，也必须是可信安装才发。
+        if (!trusted) return false
         // 兜底路径最后一道保险：抓到什么坐标都先夹进屏幕，
         // 免得某一拍坐标越界直接把点击甩到屏幕外面去。
         val cx = x.coerceIn(1f, maxOf(1f, screenW - 1f))
@@ -1403,32 +1879,50 @@ class SkipAdService : AccessibilityService() {
         var w = 0
         var h = 0
 
-        // 多源取最大值：分屏/小窗下 currentWindowMetrics 只是窗口大小，
-        // maximumWindowMetrics 才是整块显示区域。
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            runCatching {
-                val b = wm.maximumWindowMetrics.bounds
-                if (b.width() > w) w = b.width()
-                if (b.height() > h) h = b.height()
-            }
-            runCatching {
-                val b = wm.currentWindowMetrics.bounds
-                if (b.width() > w) w = b.width()
-                if (b.height() > h) h = b.height()
-            }
-        }
-        if (w == 0 || h == 0) {
-            @Suppress("DEPRECATION")
-            runCatching {
-                val p = Point()
-                wm.defaultDisplay.getRealSize(p)
-                if (p.x > w) w = p.x
-                if (p.y > h) h = p.y
+        // 以 Display.getRealSize() 为准。
+        //
+        // v1.21.2 真机踩到：无障碍服务没有界面，它的 resources.configuration 和
+        // WindowMetrics 可能是**上一次旋转留下的旧值**。实测显示已经回到 1440x3200，
+        // 服务仍然认为自己是 3200x1440（方向 2），于是盲点算出 (2880, 204)，
+        // x 直接跑到屏幕外，被夹到边缘 → 点在广告本体上（连 10 轮 MISCLICK）。
+        // getRealSize 反映的是「这块屏现在多大」，不受服务自身配置缓存影响。
+        @Suppress("DEPRECATION")
+        runCatching {
+            val p = Point()
+            wm.defaultDisplay.getRealSize(p)
+            if (p.x > 0 && p.y > 0) {
+                w = p.x
+                h = p.y
             }
         }
 
-        if (w > 0) screenW = w
-        if (h > 0) screenH = h
+        if (w <= 0 || h <= 0) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching {
+                    val b = wm.maximumWindowMetrics.bounds
+                    if (b.width() > 0 && b.height() > 0) {
+                        w = b.width()
+                        h = b.height()
+                    }
+                }
+                if (w <= 0) {
+                    runCatching {
+                        val b = wm.currentWindowMetrics.bounds
+                        if (b.width() > 0 && b.height() > 0) {
+                            w = b.width()
+                            h = b.height()
+                        }
+                    }
+                }
+            }
+        }
+        if (w <= 0 || h <= 0) return
+
+        if (w != screenW || h != screenH) {
+            DebugLog.add("CFG", "屏幕尺寸 ${screenW}x$screenH -> ${w}x$h")
+        }
+        screenW = w
+        screenH = h
     }
 
     /**
@@ -1437,19 +1931,26 @@ class SkipAdService : AccessibilityService() {
      * 某些 ROM / 分屏 / 折叠屏 / 显示缩放下，WindowMetrics 给出的尺寸和
      * getBoundsInScreen 的坐标系并不一致，会导致「右上角判断偏到屏幕外」，
      * 表现为明明在角上却识别不到。这里以实际窗口尺寸为准修正。
+     *
+     * v1.21.2：必须**两个方向都**明显更大才校准，并且只增不减。
+     * 原来用 `||`（任一轴超过 8% 就整体替换），真机上出现了来回横跳：
+     * 3200x1440 → 1449x3198 → 3200x1440，屏幕尺寸一直在抖，
+     * 每一拍的角落判定和盲点坐标都建在一个随机尺寸上。
      */
     private fun calibrateFromRoot(root: AccessibilityNodeInfo) {
         val r = Rect()
         runCatching { root.getBoundsInScreen(r) }
         if (r.width() <= 0 || r.height() <= 0) return
-        if (r.width() > screenW * 1.08f || r.height() > screenH * 1.08f) {
-            DebugLog.add(
-                "CALIB",
-                "坐标系校准 ${screenW}x$screenH -> ${r.width()}x${r.height()}"
-            )
-            screenW = r.width()
-            screenH = r.height()
-        }
+        if (screenW <= 0 || screenH <= 0) return
+        val wider = r.width() > screenW * 1.08f
+        val taller = r.height() > screenH * 1.08f
+        if (!wider || !taller) return
+        DebugLog.add(
+            "CALIB",
+            "坐标系校准 ${screenW}x$screenH -> ${r.width()}x${r.height()}"
+        )
+        screenW = r.width()
+        screenH = r.height()
     }
 
     @Suppress("DEPRECATION")

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_splash">
+
+    <!-- 背景里的两团光：和 app 内底光同一套语言 -->
+    <View
+        android:layout_width="520dp"
+        android:layout_height="520dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="-160dp"
+        android:layout_marginTop="-220dp"
+        android:background="@drawable/bg_splash_blob_a" />
+
+    <View
+        android:layout_width="620dp"
+        android:layout_height="620dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="-220dp"
+        android:layout_marginBottom="-260dp"
+        android:background="@drawable/bg_splash_blob_b" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="40dp"
+        android:paddingEnd="40dp">
+
+        <Space
+            android:layout_width="1dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <com.littlesauce.skipad.LogoMarkView
+            android:id="@+id/logo"
+            android:layout_width="168dp"
+            android:layout_height="168dp" />
+
+        <TextView
+            android:id="@+id/tvBrand"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:alpha="0"
+            android:letterSpacing="0.12"
+            android:text="跳跳"
+            android:textColor="#FFFFFFFF"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvTagline"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:alpha="0"
+            android:text="开屏广告 · 一秒内消失"
+            android:textColor="#CCE6ECFF"
+            android:textSize="13sp" />
+
+        <Space
+            android:layout_width="1dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <com.littlesauce.skipad.SplashProgressView
+            android:id="@+id/progress"
+            android:layout_width="180dp"
+            android:layout_height="5dp" />
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:layout_marginBottom="12dp"
+            android:alpha="0.85"
+            android:text="正在准备…"
+            android:textColor="#99D9E2FF"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/tvVersion"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="34dp"
+            android:textColor="#66D9E2FF"
+            android:textSize="10sp" />
+    </LinearLayout>
+</FrameLayout>

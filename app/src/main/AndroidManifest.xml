@@ -21,10 +21,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.SkipAd">
 
+        <!-- 入口：自绘开屏（速度线 + 双 V + 进度条），准备完再进主页/引导 -->
         <activity
-            android:name=".MainActivity"
+            android:name=".SplashActivity"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/app_name"
+            android:theme="@style/Theme.SkipAd.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -32,8 +34,14 @@
         </activity>
 
         <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name" />
+
+        <!-- 允许外部唤起：方便用 adb / 桌面快捷方式直接打开引导 -->
+        <activity
             android:name=".OnboardingActivity"
-            android:exported="false"
+            android:exported="true"
             android:theme="@style/Theme.SkipAd" />
 
         <service

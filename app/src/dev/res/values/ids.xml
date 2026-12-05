@@ -2,4 +2,13 @@
 <resources>
     <!-- 调试版专用：模拟「自绘开屏广告容器」，服务靠这个 id 认出广告页 -->
     <item name="splash_ad_container" type="id" />
+    <!-- 模拟百度网盘那种「整屏广告浮层盖在应用首页之上」的结构 -->
+    <item name="fl_ad_container" type="id" />
+    <item name="fl_main_container" type="id" />
+    <item name="tobil_splash_skip_ll" type="id" />
+    <!-- 迅雷那种「自绘广告壳」：整页只有容器，跳过键画在上面、无障碍树里没有节点 -->
+    <item name="hermes2_ad_container" type="id" />
+    <item name="init_time" type="id" />
+    <!-- 「点击穿透」靶子：广告关掉后露出的应用主界面，右上角那个按钮和跳过键位置重合 -->
+    <item name="tv_mine_trap" type="id" />
 </resources>
