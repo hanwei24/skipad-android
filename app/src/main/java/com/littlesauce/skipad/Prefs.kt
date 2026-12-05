@@ -119,15 +119,17 @@ object Prefs {
         get() = BuildConfig.FLAVOR == "dev"
 
     /**
-     * 一次性迁移：v1.18 起正式包把「持续记录 / 现场录制」强制关掉。
-     * 之前测试时用 adb 打开过，升级后不该继续替用户写日志。
+     * 一次性迁移：把旧版本可能残留的「持续记录 / 现场录制」清成关闭。
+     *
+     * v1.21.15 起改了语义：这两个开关在纯净版里不再是「禁用」，而是「默认关、随时可开」。
+     * 所以这里只在**从未迁移过**（老版本升级上来）时清一次，之后用户自己开的不再被覆盖。
+     * 默认值仍是 false —— 普通用户装完不会平白产生日志文件。
      */
     fun migrateForFlavor(c: Context) {
         val p = sp(c)
         if (p.getBoolean(K_FLAVOR_MIGRATED, false)) return
-        if (!isDevFlavor) {
-            p.edit().putBoolean(K_CAPTURE, false).putBoolean(K_DIAG, false).apply()
-        }
+        // 老版本升级上来时，可能残留调试时打开的开关，清一次
+        p.edit().putBoolean(K_CAPTURE, false).putBoolean(K_DIAG, false).apply()
         p.edit().putBoolean(K_FLAVOR_MIGRATED, true).apply()
     }
 

@@ -822,6 +822,42 @@
                     android:textSize="18sp" />
             </LinearLayout>
 
+            <!--
+                排查工具的红色警示（v1.21.15）。
+
+                纯净版以前是直接把这一组藏起来的，现在按需求露出来可开关，
+                但那几个开关会往本机写日志 / 打开模拟页——普通用户不该碰。
+                所以整组前面压一条红色提示，说明「不遇到问题不要开」。
+            -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_soft_danger"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="9dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="9dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="⚠"
+                    android:textColor="@color/danger"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvDiagWarn"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="7dp"
+                    android:layout_weight="1"
+                    android:lineSpacingExtra="2dp"
+                    android:text="@string/diag_group_warn"
+                    android:textColor="@color/danger"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
             <LinearLayout
                 android:id="@+id/rowDiag"
                 android:layout_width="match_parent"

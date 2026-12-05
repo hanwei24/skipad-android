@@ -133,6 +133,16 @@
     <string name="changelog_title">更新记录</string>
     <string name="changelog_current">当前</string>
     <string name="changelog_close">知道了</string>
+
+    <string name="sim_activity_label">模拟广告（排查用）</string>
+
+    <string name="gesture_activity_label">手势自测</string>
+
+    <string name="diag_group_warn">以下是排查工具，正常使用不需要开启。它们会往本机写日志或打开模拟页，只在遇到「某个应用跳不过」时才需要动。</string>
+
+    <string name="sim_warn_title">这是排查用的模拟功能</string>
+
+    <string name="sim_warn_body">它会依次打开几个假的广告页，看你手机上能不能正常跳掉。\n\n什么时候用：某个应用老是跳不过，想确认是「识别不出来」还是「系统不让点」的时候。\n\n正常运行不需要碰它。模拟期间会临时忽略记忆规则，也不会把模拟结果记进你的数据。</string>
 </resources>
 
 

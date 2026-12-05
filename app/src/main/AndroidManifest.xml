@@ -44,6 +44,27 @@
             android:exported="true"
             android:theme="@style/Theme.SkipAd" />
 
+        <!--
+            模拟靶子页（v1.21.15 起两个版本都带）。
+
+            以前只在调试版，导致纯净版没法做「全面模拟跳广告」。
+            现在放进正式版，但：不对 launcher 暴露（没有 MAIN/LAUNCHER intent-filter），
+            excludeFromRecents 让它不出现在最近任务里 —— 普通用户看不到、也不会误进，
+            只有自己点「全面模拟跳广告」才会打开。
+        -->
+        <activity
+            android:name=".AdTestActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/sim_activity_label"
+            android:theme="@style/Theme.SkipAd" />
+
+        <activity
+            android:name=".GestureProbeActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/gesture_activity_label"
+            android:theme="@style/Theme.SkipAd" />
         <service
             android:name=".SkipAdService"
             android:exported="true"

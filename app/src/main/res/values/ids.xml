@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 给卡片打的标记：这行卡片已经盖过液态玻璃层 -->
+    <!-- 给卡片打的标记（液态玻璃时代的遗留，GlassSheenView 已删，这里保留避免历史布局报错） -->
     <item name="glass_sheen_tag" type="id" />
+
+    <!--
+        模拟靶子用到的 id（v1.21.15 起两个版本共用）。
+
+        服务靠这些 id 认出「广告容器」，靶子页也用它们复刻真实应用的结构 ——
+        以前它们只在 dev 源集，导致纯净版没法做「全面模拟跳广告」。
+    -->
+    <item name="splash_ad_container" type="id" />
+    <item name="fl_ad_container" type="id" />
+    <item name="fl_main_container" type="id" />
+    <item name="tobil_splash_skip_ll" type="id" />
+    <item name="hermes2_ad_container" type="id" />
+    <item name="init_time" type="id" />
+    <!-- 「点击穿透」靶子：广告关掉后露出的应用主界面，右上角那个按钮和跳过键位置重合 -->
+    <item name="tv_mine_trap" type="id" />
 </resources>

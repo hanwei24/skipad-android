@@ -475,14 +475,26 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     override fun onSelfTest() {
         val cls = runCatching { Class.forName("com.littlesauce.skipad.AdTestActivity") }.getOrNull()
         if (cls == null) {
-            toast("当前是纯净版，不含模拟页。请安装调试版体验")
+            toast("这个安装包不含模拟页，请用完整版")
             return
         }
         if (SkipAdService.state(this) != SkipAdService.State.RUNNING) {
             toast("先把无障碍服务打开再模拟")
             return
         }
-        showSimList()
+        // 纯净版里这是排查工具，先摆明「什么时候才该用」，别让人顺手点进来玩。
+        // 标题用红色：整组排查工具的视觉语言要一致（首页那条警示也是红的）。
+        val warnTitle = android.text.SpannableString("⚠ " + getString(R.string.sim_warn_title))
+        warnTitle.setSpan(
+            android.text.style.ForegroundColorSpan(getColor(R.color.danger)),
+            0, warnTitle.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(warnTitle)
+            .setMessage(getString(R.string.sim_warn_body))
+            .setPositiveButton("开始模拟") { _, _ -> showSimList() }
+            .setNegativeButton("不用了", null)
+            .show()
     }
 
     /** 六个测试项的清单，带每项的状态。 */

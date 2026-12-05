@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    排查工具的警示条（v1.21.15）。
+
+    背景用淡红（danger 的 10% 透明度）+ 红字，比原来的橙色更明确——
+    普通用户看到这一组开关时得立刻明白「这不是日常该动的东西」。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#14DC2626" />
+    <corners android:radius="14dp" />
+    <stroke android:width="1dp" android:color="#33DC2626" />
+</shape>

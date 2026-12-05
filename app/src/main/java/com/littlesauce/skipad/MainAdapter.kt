@@ -109,12 +109,14 @@ class MainAdapter(
             // 记忆规则的标题/条数/徽标统一在 bindSettingRows() 里更新，
             // 这里不要再往「标题」上拼数字——那是以前纯文字按钮时代的写法。
 
-            // 现场录制是排查工具，只给调试版露出来
-            val isDev = b.root.context.packageName.endsWith(".dev")
-            b.rowDiag.visibility = if (isDev) android.view.View.VISIBLE else android.view.View.GONE
-            b.btnGestureTest.visibility = if (isDev) android.view.View.VISIBLE else android.view.View.GONE
+            // 排查工具组（v1.21.15）：两个版本都露出来，但默认都是关的。
+            // 以前纯净版直接把整组藏掉，结果用户遇到跳不过时连个能开的开关都没有；
+            // 现在按需求改成「可以开，但先摆一条红色警示」——
+            // 它们会往本机写日志、会打开模拟页，日常不该碰。
+            b.rowDiag.visibility = android.view.View.VISIBLE
+            b.btnGestureTest.visibility = android.view.View.VISIBLE
             b.btnGestureTest.setOnClickListener { callbacks.onGestureTest() }
-            if (isDev) bindSwitch(b.swDiag, Prefs.diag(b.root.context)) { callbacks.onDiagChanged(it) }
+            bindSwitch(b.swDiag, Prefs.diag(b.root.context)) { callbacks.onDiagChanged(it) }
             b.tvLastLog.text = DebugLog.latest()
 
             b.tgTheme.addOnButtonCheckedListener { _, checkedId, isChecked ->
