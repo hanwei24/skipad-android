@@ -483,15 +483,21 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             return
         }
         // 纯净版里这是排查工具，先摆明「什么时候才该用」，别让人顺手点进来玩。
-        // 标题用红色：整组排查工具的视觉语言要一致（首页那条警示也是红的）。
+        // 标题和正文都用红色：整组排查工具的视觉语言要一致（首页那条警示也是红的）。
+        val danger = getColor(R.color.danger)
         val warnTitle = android.text.SpannableString("⚠ " + getString(R.string.sim_warn_title))
         warnTitle.setSpan(
-            android.text.style.ForegroundColorSpan(getColor(R.color.danger)),
+            android.text.style.ForegroundColorSpan(danger),
             0, warnTitle.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        val warnBody = android.text.SpannableString(getString(R.string.sim_warn_body))
+        warnBody.setSpan(
+            android.text.style.ForegroundColorSpan(danger),
+            0, warnBody.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
         )
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(warnTitle)
-            .setMessage(getString(R.string.sim_warn_body))
+            .setMessage(warnBody)
             .setPositiveButton("开始模拟") { _, _ -> showSimList() }
             .setNegativeButton("不用了", null)
             .show()

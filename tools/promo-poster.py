@@ -8,8 +8,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 W = 1080
 BASE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DIAG = os.path.join(BASE, "diag")   # 截图素材放在工作区 diag/ 下
-OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "发布-跳跳-v1.21.14")
-OUT = os.path.join(OUT_DIR, "产品介绍-竖版.png")
+OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "docs", "images")
+OUT = os.path.join(OUT_DIR, "poster-竖版.png")
 
 FONT_B = r"C:\Windows\Fonts\msyhbd.ttc"
 FONT_R = r"C:\Windows\Fonts\msyh.ttc"
@@ -72,7 +72,7 @@ STEPS = [
      "shot-guide.png", False),
     ("02", "开一个权限，之后不用管",
      ["只申请无障碍服务。开好就显示「运行中」，", "并给出官方签名指纹 —— 装的是不是原版，",
-      "自己一眼能核对。作者邮箱也在这儿，", "遇到问题点一下就能发邮件。"],
+      "自己一眼能核对。后台常驻实测只占 0.34% CPU，", "一天多耗电不到 1%，比它跳掉的广告省得多。"],
      "final-home.png", False),
     ("03", "跳过就是跳过了",
      ["打开任何一个带开屏广告的应用，跳过键", "一出现就点掉，底部给一句「成功跳过」。"],
@@ -118,7 +118,7 @@ def main():
     s = "从装上，到真的跳过广告"
     d.text(((W - d.textlength(s, font=F(FONT_R, 28))) / 2, 284), s, font=F(FONT_R, 28), fill=SOFT)
 
-    chips = ["无网络权限", "不 Root", "本地离线", "开源 MIT"]
+    chips = ["无网络权限", "不 Root", "耗电 <1%/天", "开源 MIT"]
     cf = F(FONT_R, 22)
     gap, padx = 12, 20
     ws = [d.textlength(c, font=cf) + padx * 2 for c in chips]
