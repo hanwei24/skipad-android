@@ -114,6 +114,20 @@ class SkipAdService : AccessibilityService() {
          * （压力测试里 sandwich 靶子就是这么被前一个靶子挡住的）。
          */
         private const val POST_AD_BLIND_GUARD_MS = 800L
+
+        /**
+         * 「这次好像没跳过去」提示的兜底时长。
+         *
+         * 注意：这不是主要判据（3~5 秒的广告根本到不了这里）。
+         * 主要用于「广告页一直不消失、窗口自己结束了」这种卡死情况。
+         */
+        private const val FEEDBACK_HINT_MIN_MS = 4500L
+        private const val HINT_SHOW_MS = 8000L
+        /** 同一个应用 6 小时内只提示一次，免得天天骚扰。 */
+        private const val HINT_SAME_PKG_MS = 6 * 60 * 60 * 1000L
+        /** 全局 24 小时最多 3 次。 */
+        private const val HINT_GLOBAL_MS = 24 * 60 * 60 * 1000L
+        private const val HINT_MAX_PER_DAY = 3
         private const val SAME_TARGET_GUARD_MS = 3000L
         /** 点完之后多久回头确认「按钮真的没了」，确认过了才写进记忆。 */
         private const val LEARN_VERIFY_MS = 1200L
@@ -678,6 +692,7 @@ class SkipAdService : AccessibilityService() {
             clickBlockedLogged = false
             overlayLogged = false
             postAdSkipLogged = false
+            hintShownThisWindow = false
             // 上一发的盲点结论必须作废。
             //
             // 真机压测抓到的跨轮污染：画面已经换到下一个靶子（甚至下一个应用），
@@ -782,6 +797,15 @@ class SkipAdService : AccessibilityService() {
                         "判定为广告页但没命中（最高分 $maxScoreSeen「${maxLabelSeen.ifEmpty { "无候选" }}」）"
                     )
                     DebugLog.add("FAIL", "$p 判定为广告页仍未命中，已记录")
+                    // 兜底：广告页一直没消失、窗口自己结束了（卡死的情况）。
+                    // 正常 3~5 秒的广告走不到这里，它在广告消失那一刻就已经提示过了。
+                    if (!hitOnce && !hintShownThisWindow &&
+                        started - windowStartAt >= FEEDBACK_HINT_MIN_MS
+                    ) {
+                        hintShownThisWindow = true
+                        runCatching { maybeHintFeedback(p) }
+                            .onFailure { DebugLog.add("ERR", "hint: ${it.message}") }
+                    }
                 }
 
                 DebugLog.add(
@@ -797,6 +821,32 @@ class SkipAdService : AccessibilityService() {
 
             runCatching { maybeAggressive(started) }
             runCatching { maybeSmartBlind(started) }
+
+            // 「这次没跳过去」的判定。
+            //
+            // 一开始我按「广告页停留超过 6 秒」来判 —— 那是错的：
+            // 大部分开屏广告只有 3~5 秒，6 秒还没到，广告自己就播完消失了，
+            // 提示永远等不来。
+            //
+            // 正确的信号是**广告在我们眼皮底下消失了，而我们一次都没点中**：
+            //   · 本轮确实见过广告页 / 广告容器 / 广告壳内容
+            //   · 这一拍广告特征已经没了（广告播完、或被关掉）
+            //   · 全程 hitOnce 一直是 false（没点到跳过键）
+            // 广告是 3 秒还是 10 秒都不影响这个判断。
+            //
+            // 另外要求扫过至少 6 拍（约 0.6 秒），避免页面刚切过来的抖动凑出假信号。
+            // 注意：这里只能用 tick() 更新过的公开字段（adPageNow 是它内部的局部变量）
+            val adGoneNow = !adContainerNow && !blankPageNow && !adShellContentNow &&
+                    !adShellNow && !classLooksLikeAd(activeClass)
+            if (!hitOnce && !hintShownThisWindow && sawAdPage && adGoneNow &&
+                tickCount > 6 && (sawAdContainer || sawBlankPage || sawAdShellContent || sawAdShell)
+            ) {
+                hintShownThisWindow = true
+                activePkg?.let { pkg ->
+                    runCatching { maybeHintFeedback(pkg) }
+                        .onFailure { DebugLog.add("ERR", "hint: ${it.message}") }
+                }
+            }
 
             val spent = SystemClock.uptimeMillis() - started
             val interval = if (started - windowStartAt < FAST_PHASE_MS) {
@@ -1062,7 +1112,14 @@ class SkipAdService : AccessibilityService() {
             val adGone = !adContainerNow && !blankPageNow && !adShellContentNow
 
             if (pageChanged || (adGone && now - pendingBlindAt > 400)) {
-                if (blindFireX >= 0f && screenW > 0 && screenH > 0 && p != null) {
+                // 「页面真的换了」= 我们这一发确实打中了 → 才敢记学习。
+                //
+                // 「广告特征消失」不能当命中证据：广告自己播完（3~5 秒）时特征也会消失，
+                // 而我们那一发可能压根没点中跳过键。以前两种情况都记进 BlindMemory，
+                // 结果就是记下一个**错**的位置，下次从错的地方开始打。
+                // 现在只在 pageChanged 时记，adGone 只用来停手和给用户一句提示。
+                val certainHit = pageChanged
+                if (certainHit && blindFireX >= 0f && screenW > 0 && screenH > 0 && p != null) {
                     BlindMemory.record(
                         this, p, blindFireIdx,
                         blindFireX / screenW, blindFireY / screenH
@@ -1070,20 +1127,26 @@ class SkipAdService : AccessibilityService() {
                 }
                 DebugLog.add(
                     "BLIND",
-                    "${p ?: "?"} 盲点起效（第${blindFireIdx + 1}发 ${blindFireX.toInt()},${blindFireY.toInt()}）" +
-                            if (pageChanged) "，页面已切换" else "，广告特征已消失"
+                    "${p ?: "?"} 盲点结束（第${blindFireIdx + 1}发 ${blindFireX.toInt()},${blindFireY.toInt()}）" +
+                            if (certainHit) "，页面已切换（记为命中）" else "，广告已消失（不确定是否点中）"
                 )
-                diagEvent("盲点第${blindFireIdx + 1}发有效，停止补发")
+                diagEvent("盲点第${blindFireIdx + 1}发结束，停止补发")
                 pendingBlindAt = 0L
-                // 打中就收工：这是「跳过之后又误点」最关键的一道闸。
+                // 不管中没中都要收工：这是「跳过之后又误点」最关键的一道闸。
                 // 不置 hitOnce 的话，盲点还会按 0.9/1.1s 的节拍继续补发。
                 hitOnce = true
-                // 命中提示。
-                //
-                // 以前只有「无障碍点击成功」那条路会弹气泡，而百度网盘这类读不到
-                // 跳过键的广告全靠盲点 —— 于是明明跳过去了，用户却看不到「成功跳过」，
-                // 会以为没生效。现在盲点确认命中（页面切换 / 广告特征消失）时也弹。
-                if (Prefs.toast(this)) showSkipBubble()
+                if (certainHit) {
+                    // 明确命中才弹「成功跳过」。
+                    if (Prefs.toast(this)) showSkipBubble()
+                } else if (!hintShownThisWindow) {
+                    // 广告消失了但我们没有「真的点中」的证据 —— 大概率是没跳过、
+                    // 广告自己播完了。这正好是用户想反馈的时刻，轻提一句。
+                    hintShownThisWindow = true
+                    p?.let { pkg ->
+                        runCatching { maybeHintFeedback(pkg) }
+                            .onFailure { DebugLog.add("ERR", "hint: ${it.message}") }
+                    }
+                }
                 // 还要跨窗口生效：广告若是独立 Activity，关掉时会来一个窗口事件，
                 // 而 onWindowChanged 里会把 hitOnce / smartBlindCount 全部重置 ——
                 // 那一重置就会原地再打一发，正好落在刚露出来的应用界面上。
@@ -1872,6 +1935,107 @@ class SkipAdService : AccessibilityService() {
      * 用 TYPE_ACCESSIBILITY_OVERLAY 直接挂一个悬浮层，不需要悬浮窗权限，
      * 位置固定在屏幕水平居中、垂直靠下（约 70% 处），2 秒后淡出。
      */
+    // ------------------------------------------------------------------
+    // 「这次好像没跳过去」轻提示（v1.21.10）
+    //
+    // 应用不联网，反馈只能靠用户主动发。但绝大多数人不会自己去翻那个入口，
+    // 所以在他真正遇到失败的那次顺手提一句 —— 只提一次，不劝、不弹窗。
+    //
+    // 触发时机：扫描窗口结束、判定为广告页、却没命中。此刻用户刚看完一个
+    // 没被跳过的广告，正是最想反馈的时候。
+    // ------------------------------------------------------------------
+
+    /** 本轮窗口是否已经提示过，避免一秒一条。 */
+    private var hintShownThisWindow = false
+    private var lastHintPkg: String? = null
+    private var lastHintAt = 0L
+    private var hintView: android.view.View? = null
+    private var hintToken = 0
+
+    /** 同一次失败只提示一次；同一应用 6 小时内、全局 24 小时内都有上限。 */
+    private fun maybeHintFeedback(pkg: String) {
+        if (!Prefs.feedbackHint(this)) return
+        val now = System.currentTimeMillis()
+        if (pkg == lastHintPkg && now - lastHintAt < HINT_SAME_PKG_MS) return
+        if (now - Prefs.lastHintAt(this) < HINT_GLOBAL_MS) return
+        if (Prefs.hintCountToday(this) >= HINT_MAX_PER_DAY) return
+        if (hintView != null) return          // 已经有一条挂着，别叠
+
+        lastHintPkg = pkg
+        lastHintAt = now
+        Prefs.markHint(this)
+        showFeedbackHint(pkg)
+    }
+
+    private fun showFeedbackHint(pkg: String) {
+        removeFeedbackHint()
+        val wm = getSystemService(WindowManager::class.java) ?: return
+        if (screenW == 0 || screenH == 0) refreshScreenSize()
+
+        val view = runCatching {
+            LayoutInflater.from(this).inflate(R.layout.view_feedback_hint, null)
+        }.getOrNull() ?: return
+
+        view.findViewById<android.view.View>(R.id.btnHintClose)?.setOnClickListener {
+            removeFeedbackHint()
+        }
+        view.findViewById<android.view.View>(R.id.btnHintFeedback)?.setOnClickListener {
+            removeFeedbackHint()
+            // 拉起主界面并直接打开反馈对话框。用 NEW_TASK，服务里没有 Activity 栈。
+            runCatching {
+                val i = android.content.Intent(this, MainActivity::class.java).apply {
+                    addFlags(
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                    putExtra(MainActivity.EXTRA_OPEN_FEEDBACK, true)
+                }
+                startActivity(i)
+            }
+        }
+
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            // 比「成功跳过」气泡再高一点，避免和它抢同一个位置
+            y = maxOf((screenH * 0.10f).toInt(), dp(76))
+        }
+
+        val added = runCatching {
+            wm.addView(view, lp)
+            true
+        }.getOrDefault(false)
+        if (!added) {
+            DebugLog.add("HINT", "提示条挂载失败")
+            return
+        }
+        hintView = view
+        view.alpha = 0f
+        view.animate().alpha(1f).setDuration(180L).start()
+        DebugLog.add("HINT", "$pkg 没跳过，已提示可生成反馈")
+
+        val token = ++hintToken
+        main.postDelayed({
+            if (token != hintToken) return@postDelayed
+            removeFeedbackHint()
+        }, HINT_SHOW_MS)
+    }
+
+    private fun removeFeedbackHint() {
+        val v = hintView ?: return
+        hintView = null
+        hintToken++
+        runCatching { getSystemService(WindowManager::class.java)?.removeView(v) }
+    }
+
+    // ------------------------------------------------------------------
+
     private fun showSkipBubble() {
         removeBubble()
         val wm = getSystemService(WindowManager::class.java) ?: return

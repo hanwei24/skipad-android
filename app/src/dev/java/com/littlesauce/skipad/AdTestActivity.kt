@@ -246,6 +246,45 @@ class AdTestActivity : AppCompatActivity() {
         setContentView(root)
 
         if (intent.getBooleanExtra("anytap", false)) installAnyTapProbe()
+
+        // 「广告自己播完」模拟（v1.21.10）：真实开屏广告只有 3~5 秒，
+        // 播完就露出应用主界面。服务正是靠「广告特征消失 + 全程没点中」判断
+        // 「这次没跳过去」，所以这里把壳换成主界面样子并摘掉广告 id，
+        // 不换 Activity（换了会触发别的分支，测不到）。
+        val autoEnd = intent.getLongExtra("autoend", 0L)
+        if (autoEnd > 0) {
+            root.postDelayed({
+                if (isFinishing) return@postDelayed
+                root.removeAllViews()
+                root.id = android.view.View.NO_ID          // 摘掉 splash_ad_container
+                root.setBackgroundColor(0xFFF4F6FA.toInt())
+                val home = TextView(this).apply {
+                    text = "广告播完了，这里是应用主界面"
+                    textSize = 16f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFF69718A.toInt())
+                }
+                root.addView(home, FrameLayout.LayoutParams(-1, -1))
+                listOf("搜索", "文件", "共享", "工具").forEachIndexed { i, label ->
+                    root.addView(
+                        TextView(this).apply {
+                            text = label
+                            textSize = 15f
+                            gravity = Gravity.CENTER
+                            setTextColor(0xFF11131A.toInt())
+                            setBackgroundColor(0xFFE8EDF7.toInt())
+                            isClickable = true
+                        },
+                        FrameLayout.LayoutParams(dp(150), dp(62)).apply {
+                            leftMargin = dp(24) + (i % 2) * dp(180)
+                            topMargin = dp(420) + (i / 2) * dp(90)
+                        }
+                    )
+                }
+                DebugLog.add("TEST", "靶子：广告已播完，露出主界面（未跳过）")
+            }, autoEnd)
+        }
+
         root.postDelayed({ if (!isFinishing) finish() }, 9000L)
     }
 

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    「这次好像没跳过去」的轻提示（v1.21.10）。
+
+    刻意做成一条窄条而不是对话框：用户此刻可能正在用别的应用，
+    弹对话框等于打断他。这条只是躺在屏幕下方，愿意点就点，不点 8 秒后自己消失。
+
+    用 TYPE_ACCESSIBILITY_OVERLAY 挂载，不需要悬浮窗权限（和跳过气泡同一套机制）。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_hint_card"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="11dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="11dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/hint_not_skipped"
+        android:textColor="#FFE8ECF7"
+        android:textSize="12.5sp" />
+
+    <TextView
+        android:id="@+id/btnHintFeedback"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:background="@drawable/bg_hint_action"
+        android:clickable="true"
+        android:focusable="true"
+        android:paddingStart="12dp"
+        android:paddingTop="5dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="5dp"
+        android:text="@string/hint_not_skipped_action"
+        android:textColor="#FF9DB6FF"
+        android:textSize="12.5sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/btnHintClose"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_marginStart="4dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:text="×"
+        android:textColor="#FF8B93A8"
+        android:textSize="17sp" />
+</LinearLayout>

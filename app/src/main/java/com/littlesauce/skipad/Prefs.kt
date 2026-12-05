@@ -160,6 +160,31 @@ object Prefs {
     // ------------------------------------------------------------------
 
 
+    /** 失败时是否弹「这次好像没跳过去」的轻提示。默认开，一天最多 3 次。 */
+    fun feedbackHint(c: Context): Boolean = sp(c).getBoolean("feedback_hint", true)
+    fun setFeedbackHint(c: Context, v: Boolean) = sp(c).edit().putBoolean("feedback_hint", v).apply()
+
+    fun lastHintAt(c: Context): Long = sp(c).getLong("hint_last_at", 0L)
+
+    /** 记一次提示：更新全局时间戳，并把当天计数 +1（跨天自动清零）。 */
+    fun markHint(c: Context) {
+        val p = sp(c)
+        val day = p.getLong("hint_day", 0L)
+        val today = System.currentTimeMillis() / 86_400_000L
+        val count = if (day == today) p.getInt("hint_count", 0) else 0
+        p.edit()
+            .putLong("hint_last_at", System.currentTimeMillis())
+            .putLong("hint_day", today)
+            .putInt("hint_count", count + 1)
+            .apply()
+    }
+
+    fun hintCountToday(c: Context): Int {
+        val p = sp(c)
+        val today = System.currentTimeMillis() / 86_400_000L
+        return if (p.getLong("hint_day", 0L) == today) p.getInt("hint_count", 0) else 0
+    }
+
     // ------------------------------------------------------------------ 应用黑名单
 
     fun disabledPkgs(c: Context): Set<String> =

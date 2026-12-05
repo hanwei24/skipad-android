@@ -27,6 +27,9 @@
     <string name="row_gesture_sub">检查本机能不能用坐标点击兜底</string>
     <string name="row_capture_title">日志文件位置 / 清理</string>
     <string name="row_capture_sub">看占用多大、或一键清空（排查问题时才需要）</string>
+    <string name="hint_not_skipped">这次好像没跳过去</string>
+    <string name="hint_not_skipped_action">生成反馈</string>
+
     <string name="row_feedback_title">跳不过广告？生成反馈包</string>
     <string name="row_feedback_sub">本机打包成一份文件，你决定发给谁 —— 应用自己不联网</string>
 

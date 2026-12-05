@@ -22,6 +22,11 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     private lateinit var adapter: MainAdapter
     private lateinit var recycler: RecyclerView
 
+    companion object {
+        /** 服务里点「生成反馈」拉起本页时带的参数。 */
+        const val EXTRA_OPEN_FEEDBACK = "open_feedback"
+    }
+
     private val ui = Handler(Looper.getMainLooper())
 
     private val ticker = object : Runnable {
@@ -95,9 +100,17 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
 
     override fun onResume() {
         super.onResume()
+        consumeFeedbackIntent()
         adapter.setServiceState(SkipAdService.state(this))
         ui.removeCallbacks(ticker)
         ui.post(ticker)
+    }
+
+    /** 服务里点「生成反馈」拉起来时，直接打开反馈对话框（只处理一次）。 */
+    private fun consumeFeedbackIntent() {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_FEEDBACK, false) != true) return
+        intent?.removeExtra(EXTRA_OPEN_FEEDBACK)
+        ui.postDelayed({ onFeedback() }, 320L)
     }
 
     override fun onPause() {
