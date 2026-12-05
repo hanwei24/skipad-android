@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    模拟进行中的悬浮条（v1.21.12）。
+
+    六个模拟靶子是独立 Activity，会把主界面整个盖住 —— 用户这时候既看不到进度，
+    也找不到「停止」。所以借无障碍服务的 overlay 挂在最上层，不需要悬浮窗权限。
+
+    进度条用的是和「全面自检」同一个 LinearProgressIndicator，
+    文字给「第几项 / 叫什么」，进度条给「整体走了多少」，两种信息都保留。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="252dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_hint_card"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingTop="10dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="10dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvSimBanner"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="#FFE8ECF7"
+            android:textSize="12.5sp"
+            tools:text="模拟中 3/6 · 浮层广告（网盘形态）" />
+
+        <TextView
+            android:id="@+id/btnSimStop"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_hint_action"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingStart="12dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="5dp"
+            android:text="@string/sim_stop"
+            android:textColor="#FF9DB6FF"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/pbSim"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="9dp"
+        android:max="100"
+        app:trackCornerRadius="3dp"
+        app:trackThickness="4dp" />
+</LinearLayout>
