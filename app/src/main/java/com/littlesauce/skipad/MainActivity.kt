@@ -24,20 +24,6 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
 
     private val ui = Handler(Looper.getMainLooper())
 
-    /** 选背景图（会拿持久读权限，重启后还能用）。 */
-    private val pickBg = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        runCatching {
-            contentResolver.takePersistableUriPermission(
-                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        }
-        Prefs.setBgUri(this, uri.toString())
-        DebugLog.add("CFG", "背景图已更换")
-        loadBackdropImage()
-    }
     private val ticker = object : Runnable {
         override fun run() {
             adapter.setLastLog(DebugLog.latest())
@@ -47,18 +33,8 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 自动化 / 排查入口：先把外观写进 Prefs，再决定主题（下次冷启动生效）
-        //   adb shell am start -n <包名>/.MainActivity --ez glass true --ei motion 2
-        //   motion: 0 静止 / 1 柔和 / 2 灵动
-        intent?.let { i ->
-            if (i.hasExtra("glass")) Prefs.setGlass(this, i.getBooleanExtra("glass", false))
-            if (i.hasExtra("motion")) {
-                Prefs.setGlassMotion(this, i.getIntExtra("motion", LiquidGlass.MOTION_VIVID))
-            }
-        }
-
-        // 界面风格要在 super.onCreate 之前定下来，否则 inflate 出来的卡片还是旧样式
-        setTheme(if (Prefs.glass(this)) R.style.Theme_SkipAd_Glass else R.style.Theme_SkipAd)
+        // v1.21.6：液态玻璃整体下掉，主题固定为普通。不再有「界面风格」可切。
+        setTheme(R.style.Theme_SkipAd)
         applyTheme()
         super.onCreate(savedInstanceState)
 
@@ -104,11 +80,9 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
 
         recycler = binding.rv
         adapter = MainAdapter(this)
-        loadBackdropImage()
         recycler.layoutManager = LinearLayoutManager(this)
         recycler.adapter = adapter
 
-        setupLiquidGlass()
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.rv) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -124,162 +98,11 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         adapter.setServiceState(SkipAdService.state(this))
         ui.removeCallbacks(ticker)
         ui.post(ticker)
-        // 液态动效只在界面前台时跑帧；档位每次回到前台重新判定（省电模式可能刚被打开）
-        if (Prefs.glass(this)) {
-            LiquidGlass.refreshPacing(this)
-            LiquidGlass.setActive(true)
-            binding.backdrop.motionLevel = LiquidGlass.motion(this)
-        }
     }
 
     override fun onPause() {
         super.onPause()
         ui.removeCallbacks(ticker)
-        LiquidGlass.setActive(false)
-    }
-
-    /**
-     * 液态玻璃的运行时接线：
-     *   · 底光层按档位决定动不动（[LiquidGlass] 统一节拍，只有一条 Choreographer 回调）；
-     *   · 列表滚动 → 底光做反向视差，玻璃背后才是「活的」；
-     *   · 卡片高光由 [GlassSheenView] 在 adapter 里盖上，这里只管总开关。
-     */
-    private fun setupLiquidGlass() {
-        val glass = Prefs.glass(this)
-        binding.backdrop.visibility = if (glass) android.view.View.VISIBLE else android.view.View.GONE
-        if (!glass) {
-            LiquidGlass.setActive(false)
-            return
-        }
-        applyWindowBlur()
-        LiquidGlass.refreshPacing(this)
-        binding.backdrop.motionLevel = LiquidGlass.motion(this)
-        binding.backdrop.scrollFraction = 0f
-
-        binding.rv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
-                val range = (rv.computeVerticalScrollRange() - rv.height).coerceAtLeast(1)
-                binding.backdrop.scrollFraction =
-                    (rv.computeVerticalScrollOffset().toFloat() / range).coerceIn(0f, 1f)
-            }
-        })
-    }
-
-    /**
-     * 真实背景模糊（v1.20.0）。
-     *
-     * Android 12+ 才有 `setBackgroundBlurRadius`：窗口变半透后，系统把后面
-     * （壁纸/上一个界面）糊成磨砂，这才是澎湃 OS 那种「玻璃」的观感，
-     * 也是它比「半透明白卡片」通透的根本原因。
-     *
-     * 代价与注意事项：
-     *   · 这一步是 **SurfaceFlinger 做的额外一层模糊**，只在窗口后面的内容
-     *     变化时才重算，静止时几乎零成本；但滚动/播放视频时每帧都要重算；
-     *   · 低端机 / 系统关了窗口模糊（`DISABLE_WINDOW_BLUR`）时不会生效，
-     *     这时底光层会退回不透明模式，绝不能把文字直接压在壁纸上。
-     */
-    private fun applyWindowBlur() {
-        val radius = dp(56)
-        // 版本判断要写成 SDK_INT 直判，别先存进局部变量：
-        // lint 只认 Build.VERSION.SDK_INT 的字面比较，存变量会判成「可能在 29 上调用 31 的 API」。
-        val applied = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            runCatching { applyBlurBehind(radius) }.getOrDefault(false)
-        } else {
-            false
-        }
-        binding.backdrop.seeThrough = applied
-        DebugLog.add(
-            "CFG",
-            "液态玻璃：系统背景模糊=${if (applied) "开（${radius}px）" else "不可用，用底光兜底"}"
-        )
-    }
-
-    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.S)
-    private fun applyBlurBehind(radius: Int): Boolean {
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        val lp = window.attributes
-        lp.blurBehindRadius = radius
-        window.attributes = lp
-        return true
-    }
-
-    override fun onPickBackground() {
-        pickBg.launch(arrayOf("image/*"))
-    }
-
-    override fun onClearBackground() {
-        Prefs.setBgUri(this, null)
-        binding.backdrop.setBackgroundImage(null)
-        DebugLog.add("CFG", "背景图已恢复默认")
-        adapter.notifyItemChanged(0)
-    }
-
-    override fun onBackgroundDimChanged(level: Int) {
-        Prefs.setBgDim(this, level)
-        binding.backdrop.dimLevel = level
-    }
-
-    /**
-     * 读背景图并交给底光层。
-     *
-     * 刻意在后台线程降采样（约屏宽 1/2）后再模糊：
-     *   · 手机相机原图动辄 4000×3000，直接解码就是几十 MB，一张壁纸能把内存打爆；
-     *   · 底光本来就要糊，降采样只会让模糊更自然，不会更糊。
-     */
-    private fun loadBackdropImage() {
-        val uriStr = Prefs.bgUri(this) ?: run {
-            binding.backdrop.setBackgroundImage(null)
-            binding.backdrop.dimLevel = Prefs.bgDim(this)
-            return
-        }
-        val target = maxOf(binding.backdrop.width, binding.backdrop.height)
-            .takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        Thread {
-            val bmp = runCatching {
-                val uri = android.net.Uri.parse(uriStr)
-                val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                contentResolver.openInputStream(uri)?.use {
-                    android.graphics.BitmapFactory.decodeStream(it, null, opts)
-                }
-                var sample = 1
-                val longSide = maxOf(opts.outWidth, opts.outHeight)
-                // 解码到「屏宽 1/4」左右：既省内存，又天然带一点模糊
-                while (longSide / sample > target / 4 && sample < 32) sample *= 2
-                val dec = android.graphics.BitmapFactory.Options().apply {
-                    inSampleSize = sample
-                    inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
-                }
-                contentResolver.openInputStream(uri)?.use {
-                    android.graphics.BitmapFactory.decodeStream(it, null, dec)
-                }
-            }.getOrNull()
-
-            runOnUiThread {
-                if (isFinishing) return@runOnUiThread
-                binding.backdrop.dimLevel = Prefs.bgDim(this)
-                binding.backdrop.setBackgroundImage(bmp)
-                if (bmp == null && uriStr.isNotEmpty()) {
-                    toast("这张图读不出来，已回退到默认背景")
-                    Prefs.setBgUri(this, null)
-                }
-            }
-        }.apply { priority = Thread.MIN_PRIORITY }.start()
-    }
-
-    /** 动效档位切换：不重建界面，只换节拍并刷新已经盖上去的玻璃层。 */
-    override fun onGlassMotionChanged(motion: Int) {
-        if (Prefs.glassMotion(this) == motion) return
-        Prefs.setGlassMotion(this, motion)
-        DebugLog.add("CFG", "液态动效 = ${when (motion) {
-            LiquidGlass.MOTION_OFF -> "静止"
-            LiquidGlass.MOTION_SOFT -> "柔和 30fps"
-            else -> "灵动 60fps"
-        }}")
-        LiquidGlass.refreshPacing(this)
-        LiquidGlass.setActive(true)
-        val effective = LiquidGlass.motion(this)
-        binding.backdrop.motionLevel = effective
-        GlassSheenView.decorate(binding.rv, effective)
     }
 
     // ------------------------------------------------------------------ 回调
@@ -331,8 +154,60 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         loadApps()
     }
 
+    /**
+     * 日志文件：查看 + 清理（v1.21.6）。
+     *
+     * 以前只是把 `Capture.info()` 的纯文本塞进一个系统 AlertDialog ——
+     * 既没有清理入口（用户反馈「看了半天没找到怎么删」），
+     * 又是老式直角大白框，和整体圆角卡片完全不搭。
+     * 现在换成 Material3 对话框，占用/文件数一眼可见，并且直接给「清理」动作。
+     */
     override fun onCaptureInfo() {
-        showTextDialog("持续记录日志", Capture.info(this))
+        val dir = Capture.dir(this)
+        val files = dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: emptyList()
+        val total = files.sumOf { it.length() }
+
+        fun fmt(bytes: Long): String = when {
+            bytes >= 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576f)
+            bytes >= 1024 -> "${bytes / 1024} KB"
+            else -> "$bytes B"
+        }
+
+        val body = buildString {
+            if (files.isEmpty()) {
+                append("现在没有日志文件。\n\n「持续记录日志」关着的时候不会写任何东西。")
+            } else {
+                append("共 ${files.size} 个文件，占用 ${fmt(total)}")
+                append(if (Capture.isActive()) "（正在记录中）" else "")
+                append("\n\n")
+                files.take(5).forEach { append("· ${it.name}   ${fmt(it.length())}\n") }
+                if (files.size > 5) append("… 还有 ${files.size - 5} 个\n")
+            }
+            append("\n位置\n")
+            append(dir.absolutePath)
+            append("\n\n清理只删日志，不动已记住的规则和你的设置。")
+        }
+
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("日志文件")
+            .setMessage(body)
+            .setPositiveButton("清理") { _, _ ->
+                if (files.isEmpty()) {
+                    toast("没有需要清理的文件")
+                } else {
+                    Capture.clear(this)
+                    DebugLog.add("CFG", "已清理日志文件（${fmt(total)}）")
+                    adapter.notifyItemChanged(0)
+                    toast("已清理 ${fmt(total)}")
+                }
+            }
+            .setNeutralButton("复制路径") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("path", dir.absolutePath))
+                toast("路径已复制")
+            }
+            .setNegativeButton("关闭", null)
+            .show()
     }
 
     /** 版本号点开的更新记录：渐变头 + 时间轴卡片。 */
@@ -444,14 +319,6 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             .setNegativeButton("关闭", null)
             .show()
     }
-
-    override fun onStyleChanged(glass: Boolean) {
-        if (Prefs.glass(this) == glass) return
-        Prefs.setGlass(this, glass)
-        DebugLog.add("CFG", "界面风格 = ${if (glass) "液态玻璃" else "普通"}")
-        recreate()
-    }
-
     override fun onThemeChanged(mode: Int) {
         if (Prefs.theme(this) == mode) return
         Prefs.setTheme(this, mode)

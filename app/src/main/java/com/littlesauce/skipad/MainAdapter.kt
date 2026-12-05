@@ -35,11 +35,6 @@ class MainAdapter(
         fun onLearnChanged(enabled: Boolean)
         fun onDiagChanged(enabled: Boolean)
         fun onThemeChanged(mode: Int)
-        fun onStyleChanged(glass: Boolean)
-        fun onGlassMotionChanged(motion: Int)
-        fun onPickBackground()
-        fun onClearBackground()
-        fun onBackgroundDimChanged(level: Int)
         fun onScanNow()
         fun onShowLogs()
         fun onShowFails()
@@ -90,11 +85,9 @@ class MainAdapter(
         return if (viewType == TYPE_HEADER) {
             val b = ItemHeaderBinding.inflate(inflater, parent, false)
             headerBinding = b
-            decorateGlass(b.root)
             HeaderHolder(b)
         } else {
             val b = ItemAppBinding.inflate(inflater, parent, false)
-            decorateGlass(b.root)
             AppHolder(b)
         }
     }
@@ -121,33 +114,6 @@ class MainAdapter(
             b.btnGestureTest.setOnClickListener { callbacks.onGestureTest() }
             if (isDev) bindSwitch(b.swDiag, Prefs.diag(b.root.context)) { callbacks.onDiagChanged(it) }
             b.tvLastLog.text = DebugLog.latest()
-
-            b.tgStyle.addOnButtonCheckedListener { _, checkedId, isChecked ->
-                if (!isChecked) return@addOnButtonCheckedListener
-                callbacks.onStyleChanged(checkedId == R.id.btnStyleGlass)
-            }
-
-            b.tgMotion.addOnButtonCheckedListener { _, checkedId, isChecked ->
-                if (!isChecked) return@addOnButtonCheckedListener
-                val motion = when (checkedId) {
-                    R.id.btnMotionOff -> LiquidGlass.MOTION_OFF
-                    R.id.btnMotionSoft -> LiquidGlass.MOTION_SOFT
-                    else -> LiquidGlass.MOTION_VIVID
-                }
-                callbacks.onGlassMotionChanged(motion)
-            }
-
-            b.btnPickBg.setOnClickListener { callbacks.onPickBackground() }
-            b.btnClearBg.setOnClickListener { callbacks.onClearBackground() }
-            b.tgBgDim.addOnButtonCheckedListener { _, checkedId, isChecked ->
-                if (!isChecked) return@addOnButtonCheckedListener
-                val level = when (checkedId) {
-                    R.id.btnDimLow -> 0
-                    R.id.btnDimHigh -> 2
-                    else -> 1
-                }
-                callbacks.onBackgroundDimChanged(level)
-            }
 
             b.tgTheme.addOnButtonCheckedListener { _, checkedId, isChecked ->
                 if (!isChecked) return@addOnButtonCheckedListener
@@ -381,44 +347,7 @@ class MainAdapter(
             b.tgTheme.check(btnId)
         }
 
-        val styleId = if (Prefs.glass(ctx)) R.id.btnStyleGlass else R.id.btnStyleNormal
-        if (b.tgStyle.checkedButtonId != styleId) {
-            b.tgStyle.check(styleId)
-        }
 
-        // 动效档位只在液态玻璃下才有意义
-        b.tvMotionTitle.visibility = if (Prefs.glass(ctx)) android.view.View.VISIBLE else android.view.View.GONE
-        b.tgMotion.visibility = if (Prefs.glass(ctx)) android.view.View.VISIBLE else android.view.View.GONE
-        b.tvStyleHint.setText(
-            if (Prefs.glass(ctx)) R.string.style_hint_new else R.string.style_hint
-        )
-        // 个性化：背景图 + 强度
-        val hasBg = Prefs.bgUri(ctx) != null
-        b.btnClearBg.isEnabled = hasBg
-        b.btnClearBg.alpha = if (hasBg) 1f else 0.4f
-        b.tvBgState.setText(if (hasBg) R.string.bg_custom_in_use else R.string.bg_preset_in_use)
-        val dimId = when (Prefs.bgDim(ctx)) {
-            0 -> R.id.btnDimLow
-            2 -> R.id.btnDimHigh
-            else -> R.id.btnDimMid
-        }
-        if (b.tgBgDim.checkedButtonId != dimId) b.tgBgDim.check(dimId)
-
-        val motionId = when (LiquidGlass.motion(ctx)) {
-            LiquidGlass.MOTION_OFF -> R.id.btnMotionOff
-            LiquidGlass.MOTION_SOFT -> R.id.btnMotionSoft
-            else -> R.id.btnMotionVivid
-        }
-        if (b.tgMotion.checkedButtonId != motionId) {
-            b.tgMotion.check(motionId)
-        }
-    }
-
-    /** 液态玻璃：给这棵视图树里的圆角卡片盖上会动的玻璃层。 */
-    private fun decorateGlass(root: android.view.View) {
-        val ctx = root.context
-        if (!Prefs.glass(ctx)) return
-        runCatching { GlassSheenView.decorate(root, LiquidGlass.motion(ctx)) }
     }
 
     private inline fun bindSwitch(

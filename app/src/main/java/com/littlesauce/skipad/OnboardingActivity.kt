@@ -26,16 +26,12 @@ class OnboardingActivity : AppCompatActivity() {
     private lateinit var b: ActivityGuideBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        setTheme(if (Prefs.glass(this)) R.style.Theme_SkipAd_Glass else R.style.Theme_SkipAd)
+        // v1.21.6：液态玻璃整体下掉，主题固定（不再有透明窗口那一套）
+        setTheme(R.style.Theme_SkipAd)
         applyTheme()
         super.onCreate(savedInstanceState)
         b = ActivityGuideBinding.inflate(layoutInflater)
         setContentView(b.root)
-        // 玻璃主题的窗口是透明的（主页有自己的底光层），引导页没有底光层，
-        // 这里补一张渐变背景，否则在液态玻璃模式下就是纯黑一片。
-        if (Prefs.glass(this)) {
-            window.setBackgroundDrawableResource(R.drawable.bg_splash)
-        }
 
         // logo 入场（和开屏同一套节奏，只是快一点）
         b.logo.lines = 0f

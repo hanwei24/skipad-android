@@ -152,21 +152,12 @@ object Prefs {
     fun capture(c: Context): Boolean = sp(c).getBoolean(K_CAPTURE, isDevFlavor)
     fun setCapture(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_CAPTURE, v).apply()
 
-    /** 液态玻璃界面：半透明毛玻璃卡片 + 会流动的底光，观感更通透，但每帧绘制更贵。 */
-    fun glass(c: Context): Boolean = sp(c).getBoolean(K_GLASS, false)
-    fun setGlass(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_GLASS, v).apply()
-
-    /** 自定义背景图（内容 URI，带持久读权限）；空 = 用自带彩光。 */
-    fun bgUri(c: Context): String? = sp(c).getString(K_BG_URI, null)?.takeIf { it.isNotEmpty() }
-    fun setBgUri(c: Context, v: String?) = sp(c).edit().putString(K_BG_URI, v ?: "").apply()
-
-    /** 背景压暗/压亮的强度：0 淡 / 1 中 / 2 浓。默认 1。 */
-    fun bgDim(c: Context): Int = sp(c).getInt(K_BG_DIM, 1)
-    fun setBgDim(c: Context, v: Int) = sp(c).edit().putInt(K_BG_DIM, v).apply()
-
-    /** 液态动效档位：0 静止 / 1 柔和（30fps）/ 2 灵动（60fps，默认）。 */
-    fun glassMotion(c: Context): Int = sp(c).getInt(K_GLASS_MOTION, LiquidGlass.MOTION_VIVID)
-    fun setGlassMotion(c: Context, v: Int) = sp(c).edit().putInt(K_GLASS_MOTION, v).apply()
+    // ------------------------------------------------------------------
+    // v1.21.6：液态玻璃与「个性化背景」整体下掉。
+    //   glass / glassMotion / bgUri / bgDim 四个开关及其取值函数已删除 ——
+    //   背景图本来是给半透明玻璃卡片做底的，卡片改回实心白之后它就没意义了。
+    //   旧版本写进 SharedPreferences 的键会自然失效（没人再读），不需要迁移。
+    // ------------------------------------------------------------------
 
 
     // ------------------------------------------------------------------ 应用黑名单

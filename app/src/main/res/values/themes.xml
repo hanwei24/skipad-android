@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.SkipAd" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/brand</item>
@@ -93,23 +93,4 @@
         <item name="android:textColor">@color/text_tertiary</item>
     </style>
 
-    <!-- 液态玻璃：半透明卡片 + 会流动的底光（LiquidBackdropView 实时绘制）。
-         窗口底色用小尺寸纯色，底光由自定义 View 每帧画，避免两层全屏渐变叠加。 -->
-    <style name="Theme.SkipAd.Glass" parent="Theme.SkipAd">
-        <!-- 透明窗口 + 背景模糊 = 澎湃那种「能看到后面、但糊成磨砂」的玻璃。
-             Android 12 以下没有系统级窗口模糊，此时 LiquidBackdropView 会自己
-             画不透明的底光兜底（见 LubricBackdropView.seeThrough）。 -->
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBlurBehindEnabled" tools:targetApi="s">true</item>
-        <!-- 分段按钮的选中态：品牌蓝半透明，玻璃底下更亮眼（系统默认给的是灰容器色） -->
-        <item name="colorSecondaryContainer">#3D3D6BFF</item>
-        <item name="colorOnSecondaryContainer">#FFFFFFFF</item>
-        <item name="materialCardViewStyle">@style/Widget.SkipAd.Card.Glass</item>
-    </style>
-
-    <style name="Widget.SkipAd.Card.Glass" parent="Widget.SkipAd.Card">
-        <item name="cardBackgroundColor">@color/glass_card</item>
-        <item name="strokeColor">@color/glass_border</item>
-    </style>
 </resources>
