@@ -58,7 +58,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:gravity="center_horizontal"
+            android:gravity="center"
             android:orientation="horizontal">
 
             <TextView
@@ -74,6 +74,24 @@
                 android:text="v1.16.0 ›"
                 android:textColor="@color/on_hero"
                 android:textSize="12sp" />
+
+            <!-- 官方原版 · 指纹：和版本号同款胶囊按钮。
+                 原来这里只是一行灰字，用户「看到但没法用」——想核对指纹或去下载，
+                 还得自己翻到最下面的卡片里找。现在点一下就地展开。 -->
+            <TextView
+                android:id="@+id/tvHeroOfficial"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_version_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:textColor="@color/on_hero"
+                android:textSize="12sp"
+                tools:text="官方原版 · A08A35DC ›" />
         </LinearLayout>
 
         <TextView
@@ -85,18 +103,6 @@
             android:text="@string/version_hint"
             android:textColor="@color/on_hero_soft"
             android:textSize="10sp" />
-
-        <!-- 官方版本徽标：放在最顶部，因为「这个包有没有被人改过」是用户第一眼该知道的事。
-             正常时是一行低调的小字，非官方时变白粗体 + ⚠，一眼能看出不对。 -->
-        <TextView
-            android:id="@+id/tvHeroOfficial"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center_horizontal"
-            android:textColor="@color/on_hero_soft"
-            android:textSize="11sp"
-            tools:text="官方原版 · A08A35DC" />
     </LinearLayout>
 
     <!-- 状态卡 -->

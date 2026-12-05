@@ -32,6 +32,7 @@ class MainAdapter(
         fun onCaptureChanged(enabled: Boolean)
         fun onCaptureInfo()
         fun onShowChangelog()
+        fun onShowOfficial()
         fun onLearnChanged(enabled: Boolean)
         fun onDiagChanged(enabled: Boolean)
         fun onThemeChanged(mode: Int)
@@ -165,10 +166,10 @@ class MainAdapter(
             b.tvOfficialHint.setText(R.string.official_hint)
             b.tvOfficialHint.setTextColor(ctx.getColor(R.color.text_secondary))
             b.tvOfficialWarn.visibility = android.view.View.GONE
-            // 顶部徽标：低调的一行，官方版不需要刷存在感
-            b.tvHeroOfficial.setText(
-                ctx.getString(R.string.official_hero_ok, Integrity.OFFICIAL_FINGERPRINT_DISPLAY)
-            )
+            // 顶部胶囊：低调，但可点（点开能核对完整指纹、拿下载地址和二维码）
+            b.tvHeroOfficial.text = ctx.getString(
+                R.string.official_hero_ok, Integrity.OFFICIAL_FINGERPRINT_DISPLAY
+            ) + " ›"
             b.tvHeroOfficial.setTextColor(ctx.getColor(R.color.on_hero_soft))
             b.tvHeroOfficial.setTypeface(null, android.graphics.Typeface.NORMAL)
         } else {
@@ -188,6 +189,9 @@ class MainAdapter(
 
         // 更新链接：没有网络权限，所以只提供「复制」和「交给别的应用打开」
         b.tvUpdateLink.text = Integrity.OFFICIAL_LINK.removePrefix("https://")
+
+        // 顶部「官方原版 · 指纹」胶囊：和版本号一样是可点入口
+        b.tvHeroOfficial.setOnClickListener { callbacks.onShowOfficial() }
         b.btnCopyLink.setOnClickListener {
             runCatching {
                 val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)

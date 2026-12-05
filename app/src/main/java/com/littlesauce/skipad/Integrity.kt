@@ -45,7 +45,9 @@ object Integrity {
         /** 不通过的原因，通过了就是空串。 */
         val reason: String,
         /** 当前进程疑似被调试 / 注入。 */
-        val suspicious: Boolean
+        val suspicious: Boolean,
+        /** 本次安装的完整 SHA-256（64 位小写）；读不到签名时是空串。 */
+        val sha256: String = ""
     ) {
         /** 最终裁决：只有官方签名才允许真正干活。 */
         val trusted: Boolean get() = official
@@ -105,6 +107,9 @@ object Integrity {
         return ok
     }
 
+    /** 本次安装的完整 SHA-256（64 位小写）；读不到返回空串。对话框里给用户逐字核对用。 */
+    fun sha256Full(ctx: Context): String = signatureDigests(ctx)?.first ?: ""
+
     /** 展示用的短指纹：取实际签名摘要前 8 位，方便用户和官方值对照。 */
     fun fingerprint(ctx: Context): String {
         val d = signatureDigests(ctx)?.first ?: return "未知"
@@ -161,11 +166,11 @@ object Integrity {
      */
     fun check(ctx: Context, deep: Boolean = false): Verdict {
         // debug 构建允许一切：否则自己用 Android Studio / adb 跑都没法调
-        if (BuildConfig.DEBUG) return Verdict(true, fingerprint(ctx), "", false)
+        if (BuildConfig.DEBUG) return Verdict(true, fingerprint(ctx), "", false, sha256Full(ctx))
         val official = isOfficialSignature(ctx)
         val reason = if (official) "" else "安装包签名与官方版本不一致，这不是官方发布的 APK。"
         val suspicious = deep && official && envSuspicious()
-        return Verdict(official, fingerprint(ctx), reason, suspicious)
+        return Verdict(official, fingerprint(ctx), reason, suspicious, sha256Full(ctx))
     }
 
     /** 官方下载 / 更新地址（应用不联网，所以只做展示与复制，不自动检查）。 */
@@ -176,6 +181,10 @@ object Integrity {
     /** 官方指纹的可读形式，写死在界面上给用户核对。 */
     val OFFICIAL_FINGERPRINT_DISPLAY: String
         get() = OFFICIAL_SHA256.take(8).uppercase(Locale.ROOT)
+
+    /** 官方完整 SHA-256，对照用。 */
+    val OFFICIAL_FINGERPRINT_FULL: String
+        get() = OFFICIAL_SHA256
 
     private fun ByteArray.toHex(): String {
         val sb = StringBuilder(size * 2)

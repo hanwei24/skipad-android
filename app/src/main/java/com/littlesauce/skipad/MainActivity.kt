@@ -210,6 +210,51 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             .show()
     }
 
+    /**
+     * 「官方原版」详情（v1.21.6）。
+     *
+     * 首页那个胶囊按钮点开。用户在这里能做两件事：
+     *   · 核对完整签名指纹（和发布页/别人发来的那串对一遍）
+     *   · 拿到下载地址（可复制、可跳网盘），以及一张能直接发出去的二维码
+     * 都是 Material3 圆角对话框，和卡片同一套样式。
+     */
+    override fun onShowOfficial() {
+        val view = layoutInflater.inflate(R.layout.dialog_official, null)
+        val v = Integrity.check(this, deep = true)
+
+        // 完整 64 位 SHA-256：用户要逐字对的就是这串。给「本机实际值」，
+        // 并在下面标出官方值，非官方包时一眼能看出两串不一样。
+        val mine = v.sha256.ifEmpty { "（读不到签名）" }
+        val official = Integrity.OFFICIAL_FINGERPRINT_FULL
+        view.findViewById<android.widget.TextView>(R.id.tvFpFull).text =
+            if (mine == official || v.official) {
+                official
+            } else {
+                "本机：$mine\n官方：$official"
+            }
+        view.findViewById<android.widget.TextView>(R.id.tvPanLink).text = Integrity.OFFICIAL_LINK
+
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(if (v.official) "官方原版 · ${Integrity.OFFICIAL_FINGERPRINT_DISPLAY}" else "⚠ 非官方版本")
+            .setView(view)
+            .setPositiveButton("复制链接") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(
+                    android.content.ClipData.newPlainText("跳跳更新地址", Integrity.OFFICIAL_LINK)
+                )
+                toast(getString(R.string.update_copied))
+            }
+            .setNeutralButton("复制指纹") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(
+                    android.content.ClipData.newPlainText("跳跳官方指纹", v.fingerprint)
+                )
+                toast("指纹已复制")
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
     /** 版本号点开的更新记录：渐变头 + 时间轴卡片。 */
     override fun onShowChangelog() {
         val view = layoutInflater.inflate(R.layout.dialog_changelog, null)

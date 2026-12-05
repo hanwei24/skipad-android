@@ -29,6 +29,12 @@
     <string name="row_capture_sub">看占用多大、或一键清空（排查问题时才需要）</string>
 
     <!-- 官方版本校验 -->
+    <string name="official_fp_title">这台的签名指纹</string>
+    <string name="official_fp_howto">官方发布的永远是这一串。别人发给你安装包时，让他把指纹一起发过来，你装好后在这里对一下即可。</string>
+    <string name="official_get_title">去哪下最新版</string>
+    <string name="official_get_body">新版本只发百度网盘。点下面的链接可以复制，或用「用网盘打开」直接跳转。</string>
+    <string name="official_qr_hint">截图发人也能扫，别人拿到的就是官方原版</string>
+
     <string name="official_checking">正在校验安装包</string>
     <string name="official_ok">官方原版</string>
     <string name="official_hero_ok">官方原版 · %1$s</string>
@@ -141,7 +147,7 @@
     <string name="ob_title">欢迎使用跳跳</string>
     <string name="ob_subtitle">三步设置，让开屏广告自动消失</string>
     <string name="author_name">作者：HAN WEI</string>
-    <string name="version_hint">点上面的版本号查看更新记录</string>
+    <string name="version_hint">点版本号看更新记录　·　点「官方原版」核对指纹或去下载</string>
     <string name="changelog_title">更新记录</string>
     <string name="changelog_current">当前</string>
     <string name="changelog_close">知道了</string>
