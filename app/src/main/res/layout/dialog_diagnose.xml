@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 全面自检结果（v1.21.11）：一行一项，绿勾 / 黄叹号 / 红叉，下面跟「怎么办」 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/tvDiagnoseHeadline"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="24dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="10dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="13sp"
+        tools:text="发现 2 个会导致完全不能工作的问题" />
+
+    <!-- 对话框的高度是 wrap_content，weight 在这里不生效，
+         所以给列表一个固定高度，让它自己在里面滚，不会把对话框撑爆。 -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="460dp"
+        android:scrollbars="vertical">
+
+        <LinearLayout
+            android:id="@+id/llDiagnose"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="8dp" />
+    </ScrollView>
+</LinearLayout>

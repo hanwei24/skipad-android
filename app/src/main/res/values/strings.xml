@@ -30,6 +30,8 @@
     <string name="hint_not_skipped">这次好像没跳过去</string>
     <string name="hint_not_skipped_action">生成反馈</string>
 
+    <string name="diagnose_running_hint">正在逐项检查，稍等一下；查完会列出每一项的结果和处理办法</string>
+
     <string name="row_feedback_title">跳不过广告？生成反馈包</string>
     <string name="row_feedback_sub">本机打包成一份文件，你决定发给谁 —— 应用自己不联网</string>
 

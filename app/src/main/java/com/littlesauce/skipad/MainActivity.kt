@@ -494,16 +494,158 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         toast("探针页会在 4 秒内自动关闭，结果看运行日志")
     }
 
+    /**
+     * 全面自检（v1.21.11）。
+     *
+     * 换设备跳不过时，原因可能有一堆：无障碍没真开、系统限权、动画缩放慢、
+     * 阈值调太高、智能盲点被关、锚点算歪、记忆规则记错了点……
+     * 这里一次性全过一遍，每项给出「实测值」和「怎么办」，
+     * 底部还能直接复制或打成反馈包发给作者。
+     */
     override fun onDeviceCheck() {
-        val sc = SelfCheck.run(this)
-        val sb = StringBuilder()
-        sb.append(sc.summary()).append("\n\n")
-        sc.steps.forEach {
-            sb.append(if (it.ok) "✓ " else "○ ").append(it.title).append("  ").append(it.detail).append("\n")
+        // 先弹一个带进度条的加载态：自检要读系统服务、遍历数据，
+        // 直接卡在那里会让人以为点坏了。每查完一项更新进度和当前项名字。
+        val loading = layoutInflater.inflate(R.layout.dialog_diagnose_loading, null)
+        val pb = loading.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.pbDiagnose)
+        val tvStep = loading.findViewById<android.widget.TextView>(R.id.tvDiagnoseStep)
+
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("全面自检")
+            .setView(loading)
+            .setNegativeButton("取消", null)
+            .setCancelable(false)
+            .create()
+        dialog.show()
+        val shownAt = android.os.SystemClock.uptimeMillis()
+
+        Thread {
+            val report = runCatching {
+                Diagnose.run(this) { done, total, label ->
+                    runOnUiThread {
+                        pb.max = total.coerceAtLeast(1)
+                        pb.setProgressCompat(done, true)
+                        tvStep.text = if (done >= total) {
+                            "检查完成，正在整理结果…（$done/$total）"
+                        } else {
+                            "正在检查 $label…（$done/$total）"
+                        }
+                    }
+                }
+            }.getOrNull()
+
+            // 自检大多是在内存和 SharedPreferences 里读，跑得很快（几十毫秒）。
+            // 直接关掉会让人看到「闪了一下」，反而像出错。这里补到至少 450ms，
+            // 让进度条完整走一遍再看结果。
+            val spent = android.os.SystemClock.uptimeMillis() - shownAt
+            if (spent < 450L) Thread.sleep(450L - spent)
+
+            runOnUiThread {
+                runCatching { dialog.dismiss() }
+                if (report == null) {
+                    toast("自检执行失败")
+                } else {
+                    showDiagnoseResult(report)
+                }
+            }
+        }.apply { priority = Thread.MIN_PRIORITY }.start()
+    }
+
+    /** 自检结果：逐项列出结论、实测值和「怎么办」，底部可复制或打包发给作者。 */
+    private fun showDiagnoseResult(report: Diagnose.Report) {
+        val view = layoutInflater.inflate(R.layout.dialog_diagnose, null)
+
+        view.findViewById<android.widget.TextView>(R.id.tvDiagnoseHeadline).apply {
+            text = report.headline()
+            setTextColor(
+                getColor(
+                    when {
+                        report.fails > 0 -> R.color.danger
+                        report.warns > 0 -> R.color.warn
+                        else -> R.color.ok
+                    }
+                )
+            )
         }
-        sb.append("\n——— 运行时诊断 ———\n")
-        sb.append(SkipAdService.deviceReport())
-        showTextDialog("设备自检与适配", sb.toString())
+
+        val list = view.findViewById<android.widget.LinearLayout>(R.id.llDiagnose)
+        report.items.forEach { item ->
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(0, dp(9), 0, dp(9))
+            }
+
+            val head = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+            }
+            val mark = android.widget.TextView(this).apply {
+                text = when (item.level) {
+                    Diagnose.FAIL -> "✗"
+                    Diagnose.WARN -> "!"
+                    else -> "✓"
+                }
+                setTextColor(
+                    getColor(
+                        when (item.level) {
+                            Diagnose.FAIL -> R.color.danger
+                            Diagnose.WARN -> R.color.warn
+                            else -> R.color.ok
+                        }
+                    )
+                )
+                textSize = 15f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                width = dp(22)
+            }
+            val title = android.widget.TextView(this).apply {
+                text = item.title
+                setTextColor(getColor(R.color.text_primary))
+                textSize = 13.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            }
+            head.addView(mark)
+            head.addView(title)
+            row.addView(head)
+
+            row.addView(android.widget.TextView(this).apply {
+                text = item.detail
+                setTextColor(getColor(R.color.text_secondary))
+                textSize = 12f
+                setPadding(dp(22), dp(2), 0, 0)
+                setLineSpacing(dp(2).toFloat(), 1f)
+            })
+
+            item.fix?.let { fix ->
+                row.addView(android.widget.TextView(this).apply {
+                    text = "→ $fix"
+                    setTextColor(getColor(R.color.brand))
+                    textSize = 11.5f
+                    setPadding(dp(22), dp(4), 0, 0)
+                    setLineSpacing(dp(2).toFloat(), 1f)
+                })
+            }
+            list.addView(row)
+        }
+
+        val text = Diagnose.asText(this, report)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("全面自检")
+            .setView(view)
+            .setPositiveButton("发给作者") { _, _ ->
+                val f = runCatching { Feedback.write(this) }.getOrNull()
+                if (f == null) {
+                    toast("生成失败")
+                } else {
+                    runCatching { f.appendText("\n\n" + text) }
+                    Feedback.share(this, f)
+                }
+            }
+            .setNeutralButton("复制全部") { _, _ ->
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("跳跳自检", text))
+                toast("已复制，粘到邮件里发给我即可")
+            }
+            .setNegativeButton("关闭", null)
+            .show()
     }
 
     override fun onAppToggled(pkg: String, enabled: Boolean) {
