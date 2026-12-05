@@ -1,0 +1,106 @@
+跳跳 SkipAd · v1.21.5 使用说明
+========================================
+
+Android 开屏广告自动跳过。纯无障碍服务实现，不 Root、不 Xposed、**不联网**，
+识别和点击全部在你自己的手机上完成。
+
+
+一、装哪个
+----------
+本目录有两个包，按需选一个（两个包名不同，可以同时装）：
+
+  跳跳-v1.21.5-纯净版.apk    com.littlesauce.skipad
+     日常用这个。没有测试页、默认不写任何日志文件、后台约 45 MB。
+
+  跳跳-v1.21.5-调试版.apk    com.littlesauce.skipad.dev
+     给开发/排查用。默认开启「持续记录日志」和「记录识别现场」，
+     多了 9 个广告靶子页，可以复现各种广告形态。日志会占存储，用完记得清。
+
+
+二、装完必须做的事
+------------------
+1. 打开应用，按引导走一遍
+2. 系统设置 → 无障碍 → 已下载的服务 →「跳跳」→ 打开
+   · HyperOS / MIUI：设置 → 更多设置 → 无障碍 → 视觉 → 已下载的服务
+     如果开关是灰的或提示「受限制的设置」：先在 应用信息 → 右上角 ⋮ → 允许受限制的设置
+   · Android 13 及以上侧载应用都会遇到这个限制
+3. 回到应用，确认顶部显示「运行中」，且版本号下面写着「官方原版 · A08A35DC」
+
+
+三、如果显示「已被系统关闭」
+----------------------------
+这不是装坏了。覆盖安装新版本、清理后台、或重启过无障碍设置，系统都会把本应用
+从无障碍列表里删掉，界面上看起来就像「从没开过」。
+
+去重新打开一次就行，不用重装。
+
+
+四、以后怎么更新
+----------------
+新版本只发百度网盘：
+
+    https://pan.baidu.com/s/5QRX3lQhbpVlMtXeacrkYyw
+
+应用内「以后怎么更新」那张卡片里可以直接复制链接，或者交给网盘 App 打开。
+
+为什么不做自动检查更新：那需要「网络权限」，而这个应用**一个网络权限都没申请**——
+它在技术上就不可能把你的任何数据传出去。这条承诺比自动更新重要，所以更新是手动的。
+
+
+五、怎么确认拿到的是原版
+------------------------
+首页版本号下面那行：
+
+    官方原版 · A08A35DC          →  是官方发布的
+    ⚠ 非官方版本 · 功能已停用    →  被人改过、重新打包了，立刻卸载
+
+非官方包不是「提示一下」，而是**彻底不工作**：不读屏幕、不点任何东西。
+
+完整签名摘要（给会用工具核对的人）：
+    SHA-256  a08a35dc7dfcba8e22a6210112a96367d8d46bb43a296341632b737dc574e39c
+
+分享给别人时，把这串指纹一起发过去——对方装好后能自己核对。
+
+
+六、它能碰什么、不能碰什么
+--------------------------
+只读当前这一屏的控件文字（比如「跳过 5」）、判断它是不是开屏广告、
+需要时点一下那个按钮。
+
+不会读输入框内容，不会看聊天记录，不联网，不转账，不发起支付。
+「没有网络权限」这一条可以在系统设置的权限列表里自行核对。
+
+
+七、已知限制
+------------
+· 纯视频层广告：跳过键画在视频帧里时无障碍读不到，会退回按坐标兜底（最多 5 发）
+· 横屏：全屏广告在横屏下的跳过键位置和竖屏差得多，命中率不如竖屏
+· 被系统杀后台：无障碍服务被清理后需要手动重开，这是 Android 的安全设计
+· 看广告换奖励的应用（加速器、签到领金币等）已默认加进保护名单，不会去跳
+
+
+八、调试版怎么用（普通用户可以跳过这节）
+----------------------------------------
+打开调试版后，用 adb 可以直接拉起各种广告靶子：
+
+    adb shell am start -n com.littlesauce.skipad.dev/com.littlesauce.skipad.AdTestActivity --ez xunlei true
+    adb shell am start -n com.littlesauce.skipad.dev/com.littlesauce.skipad.AdTestActivity --ez netdiskblind true
+    adb shell am start -n com.littlesauce.skipad.dev/com.littlesauce.skipad.AdTestActivity --ez netdisk true
+    adb shell am start -n com.littlesauce.skipad.dev/com.littlesauce.skipad.AdTestActivity --ez splashblind true
+    adb shell am start -n com.littlesauce.skipad.dev/com.littlesauce.skipad.AdTestActivity --ez sandwich true
+    adb shell am start -n com.littlesauce.skipad.dev/com.littlesauce.skipad.AdTestActivity --ez plain true
+
+其中 `sandwich` 是「点击穿透」靶子：广告关掉后主界面同一位置有个「我的」按钮，
+如果服务多点了一下就会把它点开，用来验证不会误触。
+
+日志位置：/sdcard/Android/data/com.littlesauce.skipad.dev/files/
+    capture/   持续记录（每轮运行日志）
+    diag/      识别现场（广告页完整无障碍树）
+
+取日志：adb pull /sdcard/Android/data/com.littlesauce.skipad.dev/files/
+
+
+九、作者与许可
+--------------
+HAN WEI · MIT License
+本工具用于个人学习与自用；请遵守你所在地区的法律法规以及各应用的服务条款。

@@ -111,9 +111,8 @@ class MainAdapter(
             b.btnDeviceCheck.setOnClickListener { callbacks.onDeviceCheck() }
             b.btnOnboarding.setOnClickListener { callbacks.onOnboarding() }
             b.btnLearned.setOnClickListener { callbacks.onShowLearned() }
-            b.btnLearned.text = b.root.context.getString(
-                R.string.learned_rules
-            ) + " · ${Learned.all(b.root.context).size} 个应用"
+            // 记忆规则的标题/条数/徽标统一在 bindSettingRows() 里更新，
+            // 这里不要再往「标题」上拼数字——那是以前纯文字按钮时代的写法。
 
             // 现场录制是排查工具，只给调试版露出来
             val isDev = b.root.context.packageName.endsWith(".dev")
@@ -248,6 +247,54 @@ class MainAdapter(
         }
     }
 
+    /**
+     * 四个设置行（v1.21.5）。
+     *
+     * 以前是四颗一模一样的纯文字按钮，用户看不出「哪条有内容、哪条是空的」。
+     * 现在：左侧色条按用途区分颜色，右侧副标题显示真实状态，
+     * 记忆规则有内容时还会多一个徽标——「我学到了东西」这件事必须能被看见。
+     */
+    private fun bindSettingRows(b: ItemHeaderBinding) {
+        val ctx = b.root.context
+
+        // 色条配色：向导=品牌蓝，记忆=绿（有内容时）/灰（空），日志=橙
+        b.accentOnboarding.backgroundTintList = ColorStateList.valueOf(ctx.getColor(R.color.brand))
+        b.accentCapture.backgroundTintList = ColorStateList.valueOf(ctx.getColor(R.color.warn))
+
+        // 记忆规则：条数 + 徽标 + 色条
+        val rules = Learned.all(ctx)
+        val pkgs = rules.map { it.pkg }.distinct()
+        if (pkgs.isEmpty()) {
+            b.tvLearnedSub.setText(R.string.row_learned_empty)
+            b.tvLearnedSub.setTextColor(ctx.getColor(R.color.text_tertiary))
+            b.tvLearnedBadge.visibility = android.view.View.GONE
+            b.accentLearned.backgroundTintList = ColorStateList.valueOf(ctx.getColor(R.color.text_tertiary))
+        } else {
+            b.tvLearnedSub.text = ctx.getString(R.string.row_learned_count, pkgs.size)
+            b.tvLearnedSub.setTextColor(ctx.getColor(R.color.text_secondary))
+            b.tvLearnedBadge.text = ctx.getString(R.string.row_learned_badge, rules.size)
+            b.tvLearnedBadge.visibility = android.view.View.VISIBLE
+            b.accentLearned.backgroundTintList = ColorStateList.valueOf(ctx.getColor(R.color.ok))
+        }
+
+        // 日志占用：只有开着持续记录、真的有文件时才显示大小
+        val dir = Capture.dir(ctx)
+        val files = dir.listFiles()?.filter { it.isFile } ?: emptyList()
+        if (files.isEmpty()) {
+            b.tvCaptureSub.setText(R.string.row_capture_sub)
+            b.tvCaptureSub.setTextColor(ctx.getColor(R.color.text_tertiary))
+        } else {
+            val kb = files.sumOf { it.length() } / 1024
+            val text = if (kb >= 1024) {
+                String.format(java.util.Locale.US, "占用 %.1f MB · %d 个文件 · 点开可清理", kb / 1024f, files.size)
+            } else {
+                "占用 $kb KB · ${files.size} 个文件 · 点开可清理"
+            }
+            b.tvCaptureSub.text = text
+            b.tvCaptureSub.setTextColor(ctx.getColor(R.color.text_secondary))
+        }
+    }
+
     private fun bindStatus(b: ItemHeaderBinding) {
         val ctx = b.root.context
         bindOfficial(b)
@@ -305,6 +352,8 @@ class MainAdapter(
 
         b.btnOpenA11y.isEnabled = serviceState != SkipAdService.State.RUNNING
         b.btnCloseA11y.isEnabled = serviceState != SkipAdService.State.OFF
+
+        bindSettingRows(b)
 
         // 开关
         bindSwitch(b.swEnable, Prefs.enabled(ctx)) { callbacks.onMasterChanged(it) }

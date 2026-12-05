@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    设置行背景（v1.21.5）。
+
+    原来「首次设置向导 / 记忆规则 / 手势自测 / 日志文件位置」是四个纯文字按钮，
+    夹在卡片里既不整齐、也没有「点了会去哪」的暗示。改成统一的设置行：
+    圆角浅底 + 按压水波纹 + 右侧箭头。
+
+    用 ripple 包住 shape：Material 的点击反馈在这一类整行可点的元素上必须给，
+    否则用户按下去没有任何回应，会觉得"没反应"。
+-->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?android:attr/colorControlHighlight">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/block_bg" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</ripple>

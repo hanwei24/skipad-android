@@ -736,30 +736,158 @@
                     android:textSize="12sp" />
             </LinearLayout>
 
-            <com.google.android.material.button.MaterialButton
+            <!-- 四个入口统一成「设置行」：色条 + 标题 + 副标题 + 右箭头。
+                 以前是四颗纯文字按钮，夹在卡片里既不成体系、也没有「点了会去哪」的暗示。 -->
+            <LinearLayout
                 android:id="@+id/btnOnboarding"
-                style="@style/Widget.SkipAd.Button.Text"
-                android:layout_width="match_parent"
-                android:layout_height="42dp"
-                android:text="@string/onboarding"
-                android:textSize="12sp" />
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="2dp">
 
-            <com.google.android.material.button.MaterialButton
+                <View
+                    android:id="@+id/accentOnboarding"
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/onboarding"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/row_onboarding_sub"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/btnLearned"
-                style="@style/Widget.SkipAd.Button.Text"
-                android:layout_width="match_parent"
-                android:layout_height="42dp"
-                android:text="@string/learned_rules"
-                android:textSize="12sp" />
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp">
 
-            <com.google.android.material.button.MaterialButton
+                <View
+                    android:id="@+id/accentLearned"
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/learned_rules"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <!-- 有规则时才出现的小徽标，让「已经学到了东西」一眼能看见 -->
+                        <TextView
+                            android:id="@+id/tvLearnedBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_badge_current"
+                            android:paddingStart="7dp"
+                            android:paddingEnd="7dp"
+                            android:paddingTop="1dp"
+                            android:paddingBottom="1dp"
+                            android:textColor="@color/brand"
+                            android:textSize="10sp"
+                            android:visibility="gone"
+                            tools:text="3 条" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvLearnedSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="1dp"
+                        android:text="@string/row_learned_empty"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/btnGestureTest"
-                style="@style/Widget.SkipAd.Button.Text"
-                android:layout_width="match_parent"
-                android:layout_height="42dp"
-                android:text="@string/gesture_test"
-                android:textSize="12sp"
-                android:visibility="gone" />
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp"
+                android:visibility="gone">
+
+                <View
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/gesture_test"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/row_gesture_sub"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/rowDiag"
@@ -814,13 +942,48 @@
                 android:textColor="@color/text_tertiary"
                 android:textSize="11sp" />
 
-            <com.google.android.material.button.MaterialButton
+            <LinearLayout
                 android:id="@+id/btnCaptureInfo"
-                style="@style/Widget.SkipAd.Button.Text"
-                android:layout_width="match_parent"
-                android:layout_height="42dp"
-                android:text="@string/capture_files"
-                android:textSize="12sp" />
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp">
+
+                <View
+                    android:id="@+id/accentCapture"
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/row_capture_title"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvCaptureSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/row_capture_sub"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

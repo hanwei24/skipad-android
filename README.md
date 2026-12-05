@@ -5,6 +5,8 @@
 
 不 Root、不 Xposed、不 Hook、不修改任何第三方应用，纯 `AccessibilityService` 实现。
 
+![跳跳 SkipAd 产品介绍](docs/images/poster-竖版.png)
+
 ---
 
 ## 它是什么
@@ -47,8 +49,11 @@
 
 | 版本 | 包名 | 说明 |
 |---|---|---|
-| `clean` | `com.littlesauce.skipad` | 纯净版，日常使用 |
-| `dev` | `com.littlesauce.skipad.dev` | 调试版，含自测靶子页，可与纯净版共存 |
+| `clean` | `com.littlesauce.skipad` | 纯净版，日常使用。无测试页、默认不写任何日志、后台约 45 MB |
+| `dev` | `com.littlesauce.skipad.dev` | 调试版，默认开启持续记录与现场录制，含 9 个广告靶子页 |
+
+两个包名不同，可以同时装。详细的安装、权限、更新、指纹核对步骤见
+[docs/使用说明.txt](docs/使用说明.txt)。
 
 **要求**：Android 10（API 29）及以上。
 

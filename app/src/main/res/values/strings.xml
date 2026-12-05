@@ -19,6 +19,15 @@
     <string name="ob_safety_fp">官方指纹  %1$s</string>
     <string name="ob_safety_share">把这个指纹一起发给朋友：他在首页「官方版本」那一行看到同样的字符，才说明拿到的是原版。</string>
 
+    <!-- 设置行副标题（v1.21.5 统一入口样式） -->
+    <string name="row_onboarding_sub">重看原理、权限和各品牌设置路径</string>
+    <string name="row_learned_empty">还没有记住任何应用 · 成功跳过一次就会记下来</string>
+    <string name="row_learned_count">已记住 %1$d 个应用的跳过按钮 · 点开可查看或清空</string>
+    <string name="row_learned_badge">%1$d 条</string>
+    <string name="row_gesture_sub">检查本机能不能用坐标点击兜底</string>
+    <string name="row_capture_title">日志文件位置 / 清理</string>
+    <string name="row_capture_sub">看占用多大、或一键清空（排查问题时才需要）</string>
+
     <!-- 官方版本校验 -->
     <string name="official_checking">正在校验安装包</string>
     <string name="official_ok">官方原版</string>
