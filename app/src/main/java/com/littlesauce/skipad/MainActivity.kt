@@ -113,7 +113,7 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     }
 
     override fun onCloseA11y() {
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("关闭无障碍服务")
             .setMessage("关闭后跳跳将停止工作。请到「无障碍 → 已下载的服务 → 跳跳」把开关关掉。\n\nAndroid 不允许应用自己关闭无障碍服务，必须由你手动操作。")
             .setPositiveButton("前往") { _, _ -> SkipAdService.openAccessibilitySettings(this) }
@@ -213,7 +213,7 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     /** 版本号点开的更新记录：渐变头 + 时间轴卡片。 */
     override fun onShowChangelog() {
         val view = layoutInflater.inflate(R.layout.dialog_changelog, null)
-        val dialog = AlertDialog.Builder(this).setView(view).create()
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setView(view).create()
 
         view.findViewById<android.widget.TextView>(R.id.tvChangelogCurrent).text =
             "当前版本 v${Changelog.currentVersion(this)}"
@@ -278,7 +278,7 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     override fun onShowLearned() {
         val rules = Learned.all(this)
         if (rules.isEmpty()) {
-            AlertDialog.Builder(this)
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("记忆规则")
                 .setMessage(
                     "还没有记住任何应用。\n\n" +
@@ -304,7 +304,7 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
                 "$label  ($pkg)\n$lines"
             }
 
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("记忆规则（${byPkg.size} 个应用）")
             .setMessage(
                 "$body\n\n只保存控件指纹（id / 文案 / 相对位置），不含任何页面内容。" +
@@ -342,7 +342,7 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             }.getOrDefault(e.pkg)
             "$label\n${e.pkg}\n${fmt.format(java.util.Date(e.at))}  ·  ${e.reason}"
         }
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle("最近跳不过的应用（${fails.size}）")
             .setMessage(
                 "$body\n\n如果某个应用经常失败，可以在下面的应用列表里把它关掉，" +
@@ -429,7 +429,7 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     }
 
     private fun showTextDialog(title: String, body: String) {
-        AlertDialog.Builder(this)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(title)
             .setMessage(body)
             .setPositiveButton("关闭", null)

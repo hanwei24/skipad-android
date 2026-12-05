@@ -800,54 +800,89 @@
                 android:id="@+id/rowDiag"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingTop="6dp"
-                android:paddingBottom="4dp"
+                android:orientation="vertical"
                 android:visibility="gone">
 
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/diag_switch"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                <LinearLayout
+                    style="@style/Widget.SkipAd.SettingRow"
+                    android:layout_marginTop="8dp">
 
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/swDiag"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
+                    <View
+                        android:layout_width="3dp"
+                        android:layout_height="30dp"
+                        android:background="@drawable/bg_row_accent"
+                        android:backgroundTint="@color/text_tertiary" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/diag_switch"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:lineSpacingExtra="1dp"
+                            android:text="@string/diag_switch_hint"
+                            android:textColor="@color/text_tertiary"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/swDiag"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    style="@style/Widget.SkipAd.SettingRow"
+                    android:layout_marginTop="8dp">
+
+                    <View
+                        android:layout_width="3dp"
+                        android:layout_height="30dp"
+                        android:background="@drawable/bg_row_accent"
+                        android:backgroundTint="@color/text_tertiary" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/capture_switch"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:lineSpacingExtra="1dp"
+                            android:text="@string/capture_switch_hint"
+                            android:textColor="@color/text_tertiary"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/swCapture"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
             </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingTop="4dp">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/capture_switch"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/swCapture"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:lineSpacingExtra="2dp"
-                android:text="@string/capture_hint"
-                android:textColor="@color/text_tertiary"
-                android:textSize="11sp" />
 
             <LinearLayout
                 android:id="@+id/btnCaptureInfo"

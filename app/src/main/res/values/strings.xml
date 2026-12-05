@@ -98,11 +98,13 @@
     <string name="device_check">设备自检</string>
     <string name="learned_rules">记忆规则</string>
     <string name="diag_switch">记录识别现场（排查用）</string>
+    <string name="diag_switch_hint">每次识别都把这一屏的完整控件树存下来，事后查 hop 不过的原因</string>
+    <string name="capture_switch">持续记录日志（排查用）</string>
+    <string name="capture_switch_hint">运行过程持续写文件，重启不丢；只在复现问题时开</string>
     <string name="gesture_test">手势自测（能否坐标点击）</string>
     <string name="report_switch">失败自动上报（默认关）</string>
     <string name="report_hint">开启后，跳不过时会把「机型 + 目标应用 + 失败原因 + 当时的页面结构」存到本机，并上传到你自己填的服务器。不开则完全不联网。</string>
     <string name="report_settings">服务器地址与同步</string>
-    <string name="capture_switch">持续记录日志（排查用）</string>
     <string name="capture_hint">开启后，识别日志和广告页完整页面结构会一直写到本机文件，重启不丢。复现问题时开着，下次连电脑直接取。</string>
     <string name="capture_files">日志文件位置 / 清理</string>
     <string name="onboarding">首次设置向导</string>
