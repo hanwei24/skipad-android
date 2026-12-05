@@ -105,6 +105,15 @@ class SkipAdService : AccessibilityService() {
          * 「第一发打空、还要补发」的正常情况（打空时广告特征还在，结算会放行下一发）。
          */
         private const val BLIND_SILENCE_MS = 900L
+        /**
+         * 「刚跳过这个应用」之后禁止盲点的时长。
+         *
+         * 比 [POST_AD_WINDOW_MS] 短：那个管的是「新窗口只扫 1.2 秒」，
+         * 这里只负责挡住穿透的那一下（实测穿透发生在命中后 ~470ms）。
+         * 取 800ms 既覆盖穿透，又不会把「同一应用内相隔一秒的下一支广告」也一起挡掉
+         * （压力测试里 sandwich 靶子就是这么被前一个靶子挡住的）。
+         */
+        private const val POST_AD_BLIND_GUARD_MS = 800L
         private const val SAME_TARGET_GUARD_MS = 3000L
         /** 点完之后多久回头确认「按钮真的没了」，确认过了才写进记忆。 */
         private const val LEARN_VERIFY_MS = 1200L
@@ -308,7 +317,7 @@ class SkipAdService : AccessibilityService() {
 
     /** 这个应用的广告刚刚被我们跳过（跨窗口有效）→ 现在不许再盲点。 */
     private fun justSkippedRecently(now: Long): Boolean =
-        lastSkipPkg != null && lastSkipPkg == activePkg && now - lastSkipAt < POST_AD_WINDOW_MS
+        lastSkipPkg != null && lastSkipPkg == activePkg && now - lastSkipAt < POST_AD_BLIND_GUARD_MS
 
     // 最近一次目标应用的识别快照（用户切回跳跳后仍可查看）
     private var snapshotPkg: String? = null
@@ -669,6 +678,17 @@ class SkipAdService : AccessibilityService() {
             clickBlockedLogged = false
             overlayLogged = false
             postAdSkipLogged = false
+            // 上一发的盲点结论必须作废。
+            //
+            // 真机压测抓到的跨轮污染：画面已经换到下一个靶子（甚至下一个应用），
+            // 上一发盲点的 pendingBlindAt 才轮到最后结算 —— 此时新页面广告还没出现，
+            // 于是 adGone 成立，被误判成「这一发命中了」：置 hitOnce、收短窗口、还给用户
+            // 弹了个「成功跳过」。结果新广告根本没扫，用户看到的就是「这次没跳过」。
+            // 换窗口就清掉，让结算只对「它自己那一发所在的那个窗口」负责。
+            pendingBlindAt = 0L
+            pendingBlindIdx = -1
+            blindFireX = -1f
+            blindFireY = -1f
             autoTier = -1
             pendingVerifyAt = 0L
             lastLabel = null
@@ -1040,6 +1060,12 @@ class SkipAdService : AccessibilityService() {
                 // 打中就收工：这是「跳过之后又误点」最关键的一道闸。
                 // 不置 hitOnce 的话，盲点还会按 0.9/1.1s 的节拍继续补发。
                 hitOnce = true
+                // 命中提示。
+                //
+                // 以前只有「无障碍点击成功」那条路会弹气泡，而百度网盘这类读不到
+                // 跳过键的广告全靠盲点 —— 于是明明跳过去了，用户却看不到「成功跳过」，
+                // 会以为没生效。现在盲点确认命中（页面切换 / 广告特征消失）时也弹。
+                if (Prefs.toast(this)) showSkipBubble()
                 // 还要跨窗口生效：广告若是独立 Activity，关掉时会来一个窗口事件，
                 // 而 onWindowChanged 里会把 hitOnce / smartBlindCount 全部重置 ——
                 // 那一重置就会原地再打一发，正好落在刚露出来的应用界面上。
@@ -1301,6 +1327,18 @@ class SkipAdService : AccessibilityService() {
                 if (gestureTap(a[0], a[1])) {
                     // 打完就进静默期，等「广告是不是真的没了」这个结论出来（见 tick 里的结算）
                     clickCooldownUntil = now + BLIND_SILENCE_MS
+                    // 和智能盲点走同一套结算：这样命中后能弹提示、能记学习，
+                    // 也才能在确认打中之后立刻收手（以前这里什么都不记，
+                    // 于是激进兜底命中了照样没有「成功跳过」的气泡）。
+                    smartBlindCount++
+                    pendingBlindIdx = i
+                    pendingBlindAt = now
+                    blindClassAtFire = activeClass
+                    blindPkgAtFire = activePkg
+                    blindFireIdx = i
+                    blindFireX = a[0]
+                    blindFireY = a[1]
+                    blindFireAt = now
                     DebugLog.add(
                         "BLIND",
                         "盲点第${i + 1}发 (${a[0].toInt()}, ${a[1].toInt()})" +
@@ -1851,6 +1889,8 @@ class SkipAdService : AccessibilityService() {
         bubbleView = view
         view.alpha = 0f
         view.animate().alpha(1f).setDuration(150L).start()
+        // 留个痕：排查「跳过成功了但没看到提示」时，能区分「没调用」和「调了没显示」
+        DebugLog.add("BUBBLE", "已弹出「成功跳过」提示")
 
         val token = ++bubbleToken
         main.postDelayed({

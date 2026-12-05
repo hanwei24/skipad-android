@@ -88,12 +88,29 @@ class AdTestActivity : AppCompatActivity() {
             textSize = 15f
             setTextColor(0xFF69718A.toInt())
             gravity = Gravity.CENTER
-            // 刻意不可点、也不进无障碍：主界面只留「我的」一个可点控件，
-            // 这样整页才会被判成「空白启动页」——那正是会连发盲点的那条路径，
-            // 也就是用户报的「跳过之后又点到同位置」的成因。
-            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         home.addView(tip, FrameLayout.LayoutParams(-1, -2).apply { gravity = Gravity.CENTER })
+
+        // 主界面必须「有点东西」：真实应用首页控件很多，不会被判成「空白启动页」。
+        // 如果这里只留一个按钮，整页会命中 blankPage，广告关掉后 adGone 判定就不成立，
+        // 结算走不到成功分支——那测出来的就不是真实场景了（气泡也就测不出来）。
+        listOf("搜索", "文件", "共享", "工具", "传输", "设置").forEachIndexed { i, label ->
+            home.addView(
+                TextView(this).apply {
+                    text = label
+                    textSize = 15f
+                    gravity = Gravity.CENTER
+                    setTextColor(0xFF11131A.toInt())
+                    setBackgroundColor(0xFFE8EDF7.toInt())
+                    isClickable = true
+                    setOnClickListener { toast("首页：$label") }
+                },
+                FrameLayout.LayoutParams(dp(140), dp(60)).apply {
+                    leftMargin = dp(24) + (i % 2) * dp(170)
+                    topMargin = dp(420) + (i / 2) * dp(84)
+                }
+            )
+        }
 
         // 陷阱按钮：位置刻意和跳过键完全重合
         val mine = TextView(this).apply {
@@ -118,9 +135,11 @@ class AdTestActivity : AppCompatActivity() {
         )
 
         // ---- 上层：自绘广告壳 ----
+        // 刻意「先空、1.2 秒后才有内容」——和百度网盘一样：
+        // 壳一直常驻，广告来了才往里面挂东西。服务靠「先空后有内容」判断广告真的在显示。
         val shell = FrameLayout(this).apply {
             id = R.id.splash_ad_container
-            setBackgroundColor(0xFF14161C.toInt())
+            setBackgroundColor(0x00000000)
         }
         root.addView(
             shell,
@@ -142,7 +161,18 @@ class AdTestActivity : AppCompatActivity() {
         }
         val w = skRight - skLeft
         val h = skBottom - skTop
-        shell.addView(drawn, FrameLayout.LayoutParams(w, h).apply { leftMargin = skLeft; topMargin = skTop })
+
+        // 1.2 秒后「广告加载进来」：壳从 0 子节点变成有内容。
+        // 注意「跳过 5」也要在这时候才加进来 —— 壳初始必须真的是空的，
+        // 否则 sawAdShellEmpty 不成立，服务不会走「壳由空变有内容」那条兜底。
+        root.postDelayed({
+            if (isFinishing) return@postDelayed
+            shell.setBackgroundColor(0xFF14161C.toInt())
+            val adBody = android.view.View(this).apply { setBackgroundColor(0x00000000) }
+            shell.addView(adBody, 0, FrameLayout.LayoutParams(-1, -1))
+            shell.addView(drawn, FrameLayout.LayoutParams(w, h).apply { leftMargin = skLeft; topMargin = skTop })
+            DebugLog.add("TEST", "陷阱：广告壳已加载内容（壳从空变有内容）")
+        }, 1200L)
 
         shell.setOnTouchListener { v, e ->
             if (e.actionMasked == MotionEvent.ACTION_UP) {
