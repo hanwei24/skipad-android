@@ -161,7 +161,7 @@ def main():
     d.text((92, by + 24), "官方指纹", font=kf, fill=(176, 190, 226))
     d.text((196, by + 20), "A08A35DC", font=F(FONT_B, 23), fill=(126, 226, 170))
     d.text((92, by + 70), "更新地址", font=kf, fill=(176, 190, 226))
-    d.text((196, by + 68), "pan.baidu.com/s/5QRX3lQhbpVlMtXeacrkYyw", font=F(FONT_R, 18), fill=(226, 232, 250))
+    d.text((196, by + 68), "pan.baidu.com/s/5RzgMDzvJR_Lbo6vcKj0U6g", font=F(FONT_R, 18), fill=(226, 232, 250))
     d.text((92, by + 116), "联系作者", font=kf, fill=(176, 190, 226))
     d.text((196, by + 114), "2163629788@qq.com", font=F(FONT_R, 18), fill=(226, 232, 250))
     d.text((92, by + 160), "github.com/hanwei24/skipad-android", font=F(FONT_R, 17), fill=(150, 170, 210))

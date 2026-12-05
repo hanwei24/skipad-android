@@ -1151,7 +1151,7 @@
                 android:paddingBottom="10dp"
                 android:textColor="@color/brand"
                 android:textSize="11sp"
-                tools:text="pan.baidu.com/s/5QRX3lQhbpVlMtXeacrkYyw" />
+                tools:text="pan.baidu.com/s/5RzgMDzvJR_Lbo6vcKj0U6g" />
 
             <LinearLayout
                 android:layout_width="match_parent"

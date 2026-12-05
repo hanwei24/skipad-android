@@ -53,7 +53,7 @@ Android 开屏广告自动跳过。纯无障碍服务实现，不 Root、不 Xpo
 ----------------
 新版本只发百度网盘：
 
-    https://pan.baidu.com/s/5QRX3lQhbpVlMtXeacrkYyw
+    https://pan.baidu.com/s/5RzgMDzvJR_Lbo6vcKj0U6g
 
 应用内「以后怎么更新」那张卡片里可以直接复制链接，或者交给网盘 App 打开。
 

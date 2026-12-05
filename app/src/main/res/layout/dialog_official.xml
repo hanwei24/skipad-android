@@ -91,7 +91,7 @@
             android:textColor="@color/brand"
             android:textIsSelectable="true"
             android:textSize="13sp"
-            tools:text="https://pan.baidu.com/s/5QRX3lQhbpVlMtXeacrkYyw" />
+            tools:text="https://pan.baidu.com/s/5RzgMDzvJR_Lbo6vcKj0U6g" />
 
         <ImageView
             android:id="@+id/ivQr"
