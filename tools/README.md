@@ -57,6 +57,18 @@ powershell -ExecutionPolicy Bypass -File home-backup.ps1
 
 ---
 
+
+## `promo-poster.py` —— 产品介绍图生成
+
+```bash
+python tools/promo-poster.py
+```
+
+纯 PIL 程序化绘制，不依赖 AI 生图（中文和品牌几何必须精确、不能糊）。
+素材取工作区 `diag/` 下的真机截图，产物写到 `发布-跳跳-vX.Y.Z/产品介绍-竖版.png`。
+
+改文案或换截图时改脚本里的 `STEPS` 列表即可；字体用的是 Windows 自带的
+微软雅黑（`msyhbd.ttc` / `msyh.ttc`），换系统需要改路径。
 ## `batch-test.ps1`
 
 批量跑靶子页并汇总，早期版本，保留作参考。
