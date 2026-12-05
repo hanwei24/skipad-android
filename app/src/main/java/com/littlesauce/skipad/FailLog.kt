@@ -17,6 +17,8 @@ object FailLog {
     private fun sp(c: Context) = c.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
     fun record(c: Context, pkg: String, reason: String) {
+        // 自己的模拟靶子失败不算「跳不过的应用」，不该占着失败记录
+        if (isSelfPackage(c, pkg)) return
         val p = sp(c)
         val list = (p.getString(KEY, "") ?: "")
             .split('\n')
@@ -38,6 +40,8 @@ object FailLog {
                 if (parts.size < 3) null
                 else Entry(parts[0], parts[1].toLongOrNull() ?: 0L, parts.drop(2).joinToString("|"))
             }
+            // 自身包名不进失败记录：模拟靶子的失败不是「哪个应用跳不过」
+            .filterNot { isSelfPackage(c, it.pkg) }
 
     fun clear(c: Context) = sp(c).edit().remove(KEY).apply()
 

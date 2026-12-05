@@ -25,16 +25,12 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
     companion object {
         /** 服务里点「生成反馈」拉起本页时带的参数。 */
         const val EXTRA_OPEN_FEEDBACK = "open_feedback"
-        /** 模拟跑到一半回流到本页时带的参数（目前只是标记用途）。 */
-        const val EXTRA_SIM_RUNNING = "sim_running"
     }
 
-    private val ui = Handler(Looper.getMainLooper())
+    /** 模拟清单对话框；重开前要先关掉旧的，否则会一层层叠上去。 */
+    private var simDialog: androidx.appcompat.app.AlertDialog? = null
 
-    /** 全面模拟跳广告：跑批控制器 / 顶部进度悬浮条。 */
-    private var simRunner: SimRunner? = null
-    private var simBanner: android.view.View? = null
-    private var simBannerText: android.widget.TextView? = null
+    private val ui = Handler(Looper.getMainLooper())
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -120,20 +116,8 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         ui.postDelayed({ onFeedback() }, 320L)
     }
 
-    override fun onDestroy() {
-        // 注意：这里**不能**停掉模拟。
-        // 模拟流程是 Handler 驱动的，本来就能跨 Activity 存续；
-        // 而本页会因为主题切换 / 配置变化被重建，一 stop 就会把流程掐在半路
-        // （实测：跑到第 4 项时页面重建，结果只报了 4 项）。
-        // 真正的中断入口只有悬浮条上的「停止」。
-        if (simRunner == null) dismissSimBanner()
-        super.onDestroy()
-    }
-
     override fun onPause() {
         super.onPause()
-        // 模拟结束或用户离开时，别让悬浮条留在屏幕上
-        if (simRunner == null) dismissSimBanner()
         ui.removeCallbacks(ticker)
     }
 
@@ -477,11 +461,16 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         showTextDialog("运行日志（最近 ${logs.size} 条）", text)
     }
 
+
     /**
-     * 全面模拟跳广告（v1.21.12）。
+     * 模拟跳广告：清单式逐项测试（v1.21.14 重写）。
      *
-     * 以前这里只是弹一个靶子页看看就算了。现在按六种真实广告形态逐个跑，
-     * 每一项给结论；跑完可以直接把结果发给作者。模拟过程中随时能「停止」。
+     * 上一版是「自动串行跑六个靶子」，怎么都跑不稳 —— 靶子都是同一个 Activity，
+     * 类名一样，服务那边会判成「同一个窗口」而不重置扫描状态，栈里再堆上几个
+     * 没关闭的实例，第五项之后就直接卡住。
+     *
+     * 现在改成一件事一次做：弹一个清单，点哪行就跑哪个靶子，回来时这行打勾。
+     * 每次都是全新的启动，不存在堆积，也不会「跑到一半断掉」。
      */
     override fun onSelfTest() {
         val cls = runCatching { Class.forName("com.littlesauce.skipad.AdTestActivity") }.getOrNull()
@@ -493,94 +482,148 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             toast("先把无障碍服务打开再模拟")
             return
         }
-
-        val runner = SimRunner(this)
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("全面模拟跳广告")
-            .setMessage(
-                "会依次打开 ${runner.size} 个模拟广告页，每个停留 5 秒，看服务能不能跳掉：\n\n" +
-                        "· 标准开屏（按钮能读到）\n" +
-                        "· 自绘开屏（读不到文字）\n" +
-                        "· 浮层广告（网盘形态）\n" +
-                        "· 浮层 + 读不到跳过键\n" +
-                        "· 空白启动页（纯图开屏）\n" +
-                        "· 点击穿透陷阱（检验会不会多点一下）\n\n" +
-                        "全程约 40 秒。每项中间会回到这页停一下，随时可以按下面的「停止」。\n" +
-                        "跑完会列出哪几种跳掉了、哪几种没跳掉。"
-            )
-            .setPositiveButton("开始模拟") { _, _ -> runSimulation(runner) }
-            .setNegativeButton("取消", null)
-            .show()
+        showSimList()
     }
 
-    /** 模拟进行中：顶部挂一条可停止的提示，跑完弹结果。 */
-    private fun runSimulation(runner: SimRunner) {
-        simRunner = runner
-        simBanner?.let { runCatching { windowManager.removeView(it) } }
-        showSimBanner("准备开始…")
-        val collected = mutableListOf<SimRunner.Result>()
+    /** 六个测试项的清单，带每项的状态。 */
+    private fun showSimList() {
+        runCatching { simDialog?.dismiss() }
+        val view = layoutInflater.inflate(R.layout.dialog_sim_list, null)
+        val headline = view.findViewById<android.widget.TextView>(R.id.tvSimHeadline)
+        val list = view.findViewById<android.widget.LinearLayout>(R.id.llSimCases)
 
-        runner.start(
-            onProgress = { done, total, label ->
-                updateSimBanner("模拟中 $done/$total · $label")
-                runCatching { SkipAdService.updateSimProgress(done, total) }
-            },
-            onDone = { results ->
-                collected.clear()
-                collected.addAll(results)
-                dismissSimBanner()
-                simRunner = null
-                showSimResult(collected)
+        fun refreshHeadline() {
+            val done = SimRunner.doneCount()
+            val fail = SimRunner.failCount()
+            headline.text = when {
+                done == 0 -> "共 ${SimRunner.cases.size} 项，点一行就跑那一项"
+                fail == 0 -> "已测 $done/${SimRunner.cases.size} · 全部通过"
+                else -> "已测 $done/${SimRunner.cases.size} · 有 $fail 项没过"
             }
-        )
-    }
-
-    private fun showSimResult(results: List<SimRunner.Result>) {
-        val pass = results.count { it.ok }
-        val sb = StringBuilder()
-        results.forEach { r ->
-            sb.append(if (r.ok) "✓  " else "✗  ").append(r.name).append("\n     ").append(r.note).append("\n\n")
+            headline.setTextColor(
+                getColor(if (fail == 0) R.color.text_secondary else R.color.warn)
+            )
         }
-        val body = "通过 $pass/${results.size}\n\n$sb"
+        refreshHeadline()
 
-        val builder = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(if (pass == results.size) "全部通过" else "有 ${results.size - pass} 项没过")
-            .setMessage(body.trimEnd())
-            .setPositiveButton("关闭", null)
-        if (pass < results.size) {
-            builder.setNeutralButton("发给作者") { _, _ ->
-                val f = runCatching { Feedback.write(this) }.getOrNull()
-                if (f == null) {
-                    toast("生成失败")
-                } else {
-                    runCatching { f.appendText("\n\n" + SimRunner.asText(results)) }
-                    Feedback.share(this, f)
+        SimRunner.cases.forEach { c ->
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding(0, dp(9), 0, dp(9))
+                isClickable = true
+                setOnClickListener {
+                    runOneSim(c.key)
+                }
+            }
+
+            val head = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val r = SimRunner.resultOf(c.key)
+            val mark = android.widget.TextView(this).apply {
+                text = when {
+                    r == null -> "○"
+                    r.ok -> "✓"
+                    else -> "✗"
+                }
+                setTextColor(
+                    getColor(
+                        when {
+                            r == null -> R.color.text_tertiary
+                            r.ok -> R.color.ok
+                            else -> R.color.danger
+                        }
+                    )
+                )
+                textSize = 15f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                width = dp(22)
+            }
+            val title = android.widget.TextView(this).apply {
+                text = c.name
+                setTextColor(getColor(R.color.text_primary))
+                textSize = 13.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            }
+            head.addView(mark)
+            head.addView(title)
+            row.addView(head)
+
+            row.addView(android.widget.TextView(this).apply {
+                text = r?.note ?: c.desc
+                setTextColor(getColor(if (r == null) R.color.text_tertiary else R.color.text_secondary))
+                textSize = 11.5f
+                setPadding(dp(22), dp(2), 0, 0)
+                setLineSpacing(dp(2).toFloat(), 1f)
+            })
+            list.addView(row)
+        }
+
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("模拟跳广告")
+            .setView(view)
+            .setPositiveButton("关闭") { d, _ -> d.dismiss() }
+            .setNegativeButton("清空结果") { _, _ ->
+                SimRunner.reset()
+                showSimList()
+            }
+            .create()
+
+        if (SimRunner.doneCount() > 0) {
+            dialog.setOnShowListener {
+                dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)?.let { b ->
+                    b.setOnClickListener {
+                        SimRunner.reset()
+                        dialog.dismiss()
+                        showSimList()
+                    }
+                }
+                if (SimRunner.failCount() > 0) {
+                    dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.let { b ->
+                        b.text = "发给作者"
+                        b.setOnClickListener {
+                            val f = runCatching { Feedback.write(this) }.getOrNull()
+                            if (f == null) {
+                                toast("生成失败")
+                            } else {
+                                runCatching { f.appendText("\n\n" + SimRunner.asText()) }
+                                Feedback.share(this, f)
+                            }
+                        }
+                    }
                 }
             }
         }
-        builder.show()
+        simDialog = dialog
+        dialog.show()
     }
 
-    /** 模拟期间挂在顶部的进度条：显示进度，并提供「停止」。 */
-    private fun showSimBanner(initial: String) {
-        // 交给无障碍服务挂：TYPE_ACCESSIBILITY_OVERLAY 不需要悬浮窗权限，
-        // 而 TYPE_APPLICATION_OVERLAY 需要，我们没申请（也不该为一个测试功能去申请）。
-        runCatching {
-            SkipAdService.showSimBanner(initial) {
-                simRunner?.stop()
+    /** 跑单项：拉起靶子 → 5 秒后回来 → 重开清单看结果。 */
+    private fun runOneSim(key: String) {
+        val name = SimRunner.cases.firstOrNull { it.key == key }?.name ?: key
+        toast("正在模拟：$name，5 秒后回来")
+
+        SimRunner.runOne(this, key) { result ->
+            if (isFinishing || isDestroyed) return@runOne
+            // 靶子已经把前台抢走了，先把本页拉回来，再弹清单
+            runCatching {
+                startActivity(
+                    Intent(this, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    }
+                )
             }
+            ui.postDelayed({
+                if (!isFinishing && !isDestroyed) {
+                    showSimList()
+                    if (!result.ok) toast("这一项没过")
+                }
+            }, 420L)
         }
     }
 
-    private fun updateSimBanner(text: String) {
-        runCatching { SkipAdService.updateSimBanner(text) }
-    }
-
-    private fun dismissSimBanner() {
-        runCatching { SkipAdService.hideSimBanner() }
-        simBanner = null
-        simBannerText = null
-    }
 
     override fun onOnboarding() {
         startActivity(Intent(this, OnboardingActivity::class.java))
@@ -775,7 +818,7 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(title)
             .setMessage(body)
-            .setPositiveButton("关闭", null)
+            .setPositiveButton("关闭") { d, _ -> d.dismiss() }
             .setNeutralButton("复制") { _, _ ->
                 val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 cm.setPrimaryClip(android.content.ClipData.newPlainText(title, body))

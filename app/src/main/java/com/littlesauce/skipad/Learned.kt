@@ -68,7 +68,9 @@ object Learned {
 
     // ------------------------------------------------------------------ 读
 
-    fun all(c: Context): List<Rule> = parse(sp(c).getString(KEY, "") ?: "")
+    fun all(c: Context): List<Rule> =
+        // 顺带滤掉历史版本可能已经记进去的「自身规则」（只影响展示，不动用户数据）
+        parse(sp(c).getString(KEY, "") ?: "").filterNot { isSelfPackage(c, it.pkg) }
 
     fun forPkg(c: Context, pkg: String): List<Rule> =
         all(c).filter { it.pkg == pkg }.sortedWith(compareByDescending<Rule> { it.hits }.thenByDescending { it.at })
@@ -81,6 +83,8 @@ object Learned {
     /** 记录一次「确认成功」的命中：同一指纹累加次数，否则新增一条。 */
     fun record(c: Context, pkg: String, idName: String, label: String, relX: Float, relY: Float) {
         if (pkg.isEmpty()) return
+        // 自己的模拟靶子不记：那不是真实广告，记下来只会污染后来的判定
+        if (isSelfPackage(c, pkg)) return
         if (idName.isEmpty() && label.isEmpty()) return
 
         val now = System.currentTimeMillis()

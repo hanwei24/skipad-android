@@ -51,6 +51,13 @@ class AdTestActivity : AppCompatActivity() {
             return
         }
 
+        // 全面模拟串行跑靶子时，需要靶子在自己的等待窗口内关掉自己，
+        // 否则栈里会挂着多个未关闭的 AdTestActivity 实例 —— 它们类名相同，
+        // 服务会判成「同一个窗口」而不重置扫描状态，后面的项就跑不起来了。
+        intent.getLongExtra("selfclose", 0L).takeIf { it > 0L }?.let { ms ->
+            window.decorView.postDelayed({ if (!isFinishing) finish() }, ms)
+        }
+
         setupAdPage()
     }
 

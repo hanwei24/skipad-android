@@ -89,7 +89,6 @@
     <string name="scan_now">扫描当前屏幕</string>
     <string name="show_logs">运行日志</string>
     <string name="self_test">全面模拟跳广告</string>
-    <string name="sim_stop">停止</string>
     <string name="device_check">设备自检</string>
     <string name="learned_rules">记忆规则</string>
     <string name="diag_switch">记录识别现场（排查用）</string>

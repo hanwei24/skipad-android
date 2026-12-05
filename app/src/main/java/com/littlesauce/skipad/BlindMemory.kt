@@ -54,6 +54,8 @@ object BlindMemory {
 
     fun record(c: Context, pkg: String, index: Int, relX: Float, relY: Float) {
         if (pkg.isEmpty()) return
+        // 自己的模拟靶子不记（理由同 Learned）
+        if (isSelfPackage(c, pkg)) return
         if (index !in 0..8) return
         if (relX !in 0f..1f || relY !in 0f..1f) return
         val map = read(c)

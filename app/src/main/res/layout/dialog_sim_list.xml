@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    模拟跳广告的清单（v1.21.14 重写版）。
+
+    一次只跑一项：点哪行就跑哪个靶子，回来时这一行打上勾。
+    上一版是自动串行，靶子都是同一个 Activity，连续拉起会让服务判成「同一窗口」
+    而不重置状态，跑到第五项就卡死 —— 改成手动逐项后再没有这个问题。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="20dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="20dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:id="@+id/tvSimHeadline"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="10dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="12.5sp"
+        tools:text="已测 2/6 · 通过 2 项　·　点一行就跑那一项" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="420dp"
+        android:scrollbars="vertical">
+
+        <LinearLayout
+            android:id="@+id/llSimCases"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
+</LinearLayout>

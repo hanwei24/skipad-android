@@ -202,23 +202,6 @@ class SkipAdService : AccessibilityService() {
         @Volatile
         var simulateMode = false
 
-        /** 模拟时挂进度条（无悬浮窗权限也能用，靠无障碍 overlay）。 */
-        fun showSimBanner(text: String, onStop: () -> Unit) {
-            instance?.showSimBannerInternal(text, onStop)
-        }
-
-        fun updateSimBanner(text: String) {
-            instance?.updateSimBannerInternal(text)
-        }
-
-        /** 更新悬浮条里的进度条（已完成 / 总数）。 */
-        fun updateSimProgress(done: Int, total: Int) {
-            instance?.updateSimProgressInternal(done, total)
-        }
-
-        fun hideSimBanner() {
-            instance?.hideSimBannerInternal()
-        }
 
         fun state(ctx: Context): State = when {
             !isServiceEnabled(ctx) -> State.OFF
@@ -1340,6 +1323,13 @@ class SkipAdService : AccessibilityService() {
                 diagEvent("复查 1.2s：按钮仍在（点击可能没生效）")
                 return@postDelayed
             }
+            // 自己的模拟靶子不记：靶子长得和真广告一样，但记下来毫无意义，
+            // 还会污染后面的判定（盲点从靶子记下的位置开始打）。
+            // 这里在开会话前就拦掉，连"已记住"的日志都不该出现。
+            if (isSelfPackage(this, pkg)) {
+                diagEvent("复查 1.2s：自身模拟页，不记入记忆")
+                return@postDelayed
+            }
             Learned.record(this, pkg, idName, label, relX, relY)
             learnedRule = if (simulateMode) null else Learned.get(this, pkg)
             diagEvent("复查 1.2s：按钮已消失，记入记忆（累计 ${learnedRule?.hits ?: 1} 次）")
@@ -2065,72 +2055,6 @@ class SkipAdService : AccessibilityService() {
 
     // ------------------------------------------------------------------
 
-    // ------------------------------------------------------------------
-    // 全面模拟时的进度悬浮条（v1.21.12）
-    //
-    // 模拟的六个靶子是独立 Activity，会把主界面整个盖住，用户既看不到进度，
-    // 也点不到「停止」。所以借无障碍服务挂一条 overlay ——
-    // TYPE_ACCESSIBILITY_OVERLAY 不需要悬浮窗权限，是这里唯一干净的办法。
-    // ------------------------------------------------------------------
-
-    private var simBannerView: android.view.View? = null
-
-    private fun showSimBannerInternal(text: String, onStop: () -> Unit) {
-        hideSimBannerInternal()
-        val wm = getSystemService(WindowManager::class.java) ?: return
-        if (screenW == 0 || screenH == 0) refreshScreenSize()
-        // 必须套一层带 Material 主题的 Context：
-        // 服务本身的主题不是 Material3，直接 inflate 带 LinearProgressIndicator 的布局
-        // 会在构造时抛异常，而且被 runCatching 吞掉，表现就是「悬浮条完全不出现」。
-        val themed = android.view.ContextThemeWrapper(this, R.style.Theme_SkipAd)
-        val v = runCatching {
-            LayoutInflater.from(themed).inflate(R.layout.view_sim_banner, null)
-        }.getOrNull()
-        if (v == null) {
-            DebugLog.add("SIM", "进度条 inflate 失败")
-            return
-        }
-        v.findViewById<android.widget.TextView>(R.id.tvSimBanner)?.text = text
-        v.findViewById<android.view.View>(R.id.btnSimStop)?.setOnClickListener {
-            hideSimBannerInternal()
-            onStop()
-        }
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(60)
-        }
-        if (runCatching { wm.addView(v, lp); true }.getOrDefault(false)) {
-            simBannerView = v
-        } else {
-            DebugLog.add("SIM", "进度条挂载失败")
-        }
-    }
-
-    private fun updateSimBannerInternal(text: String) {
-        simBannerView?.findViewById<android.widget.TextView>(R.id.tvSimBanner)?.text = text
-    }
-
-    /** 更新悬浮条里的进度条（已完成 / 总数）。 */
-    private fun updateSimProgressInternal(done: Int, total: Int) {
-        val pb = simBannerView
-            ?.findViewById<com.google.android.material.progressindicator.LinearProgressIndicator>(R.id.pbSim)
-            ?: return
-        pb.max = total.coerceAtLeast(1)
-        pb.setProgressCompat(done, true)
-    }
-
-    private fun hideSimBannerInternal() {
-        val v = simBannerView ?: return
-        simBannerView = null
-        runCatching { getSystemService(WindowManager::class.java)?.removeView(v) }
-    }
 
     // ------------------------------------------------------------------
 
