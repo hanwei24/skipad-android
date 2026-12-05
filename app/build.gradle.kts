@@ -34,8 +34,8 @@ android {
         applicationId = "com.littlesauce.skipad"
         minSdk = 29
         targetSdk = 35
-        versionCode = 36
-        versionName = "1.21.7"
+        versionCode = 37
+        versionName = "1.21.8"
 
         // 二次打包防护的一部分：把签名指纹编译进代码，运行时逐字比对。
         // 具体校验在 Integrity.kt，这里注入的是「期望值」。

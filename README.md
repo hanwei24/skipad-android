@@ -1,7 +1,7 @@
 # 跳跳 SkipAd
 
 > 轻量、纯净、不联网的 Android 开屏广告自动跳过工具。
-> 作者：**HAN WEI** · [MIT License](LICENSE)
+> 作者：**HAN WEI** · 2163629788@qq.com · [MIT License](LICENSE)
 
 不 Root、不 Xposed、不 Hook、不修改任何第三方应用，纯 `AccessibilityService` 实现。
 
@@ -45,15 +45,15 @@
 
 ## 安装
 
-直接下载（当前版本 **v1.21.7**）：
+直接下载（当前版本 **v1.21.8**）：
 
 | 版本 | 包名 | 下载 | 说明 |
 |---|---|---|---|
-| 纯净版 | `com.littlesauce.skipad` | [跳跳-v1.21.7-纯净版.apk](releases/v1.21.7/跳跳-v1.21.7-纯净版.apk) | 日常使用。无测试页、默认不写任何日志、后台约 45 MB |
-| 调试版 | `com.littlesauce.skipad.dev` | [跳跳-v1.21.7-调试版.apk](releases/v1.21.7/跳跳-v1.21.7-调试版.apk) | 默认开启持续记录与现场录制，含 9 个广告靶子页 |
+| 纯净版 | `com.littlesauce.skipad` | [跳跳-v1.21.8-纯净版.apk](releases/v1.21.8/跳跳-v1.21.8-纯净版.apk) | 日常使用。无测试页、默认不写任何日志、后台约 45 MB |
+| 调试版 | `com.littlesauce.skipad.dev` | [跳跳-v1.21.8-调试版.apk](releases/v1.21.8/跳跳-v1.21.8-调试版.apk) | 默认开启持续记录与现场录制，含 9 个广告靶子页 |
 
-- [使用说明](releases/v1.21.7/使用说明.txt)（安装、权限、更新、指纹核对、调试版用法）
-- [产品介绍图](releases/v1.21.7/产品介绍-竖版.png)
+- [使用说明](releases/v1.21.8/使用说明.txt)（安装、权限、更新、指纹核对、调试版用法）
+- [产品介绍图](releases/v1.21.8/产品介绍-竖版.png)
 - [历史版本](releases)
 
 两个包名不同，可以同时装。

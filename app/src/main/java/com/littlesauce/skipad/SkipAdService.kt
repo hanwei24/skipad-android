@@ -716,6 +716,24 @@ class SkipAdService : AccessibilityService() {
             )
         } else if (!scanning && SystemClock.uptimeMillis() < deadline) {
             startScanLoop(FIRST_TICK_DELAY_MS)
+        } else if (now0 - windowStartAt > MAIN_PAGE_GUARD_MS) {
+            // 同一个 Activity 又来了一次窗口事件，但上一轮的时间基准已经用完了。
+            //
+            // 压测 revoke 段必现：`am start` 拉起的是同一个 AdTestActivity，
+            // 包名和类名都没变 → sameWindow=true，而上一轮既没「放弃」也没到 deadline，
+            // 于是 windowChanged=false，windowStartAt 保持旧值。下一拍
+            // `now - windowStartAt > guardMs` 立刻成立，30 毫秒就打出
+            // 「已是应用主界面，停止扫描」——这一轮的广告根本没被扫到。
+            //
+            // 真实场景同理：应用内二次跳转（同一 Activity 换内容）也会踩到。
+            // 所以时间基准已经过期时，把这一轮重新计时，而不是接着用旧的。
+            windowStartAt = now0
+            deadline = now0 + MAIN_PAGE_GUARD_MS
+            windowGaveUp = false
+            tickCount = 0
+            maxScoreSeen = 0
+            if (!scanning) startScanLoop(FIRST_TICK_DELAY_MS)
+            DebugLog.add("SCAN", "$pkg 同页又收到窗口事件，窗口重新计时")
         }
     }
 
