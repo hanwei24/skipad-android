@@ -33,7 +33,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
+      - name: 安装 SDK 组件
+        run: |
+          # 不用 android-actions/setup-android：它最近在托管 runner 上经常失败（cmdline-tools 下载 403）。
+          # runner 自带 ANDROID_HOME，只需要补上本项目要的两个版本。
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
 
       - name: 还原签名库
         run: |
