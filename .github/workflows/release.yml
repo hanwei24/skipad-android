@@ -156,7 +156,7 @@ jobs:
             # 离线变体绝不能带 INTERNET
             INT=$("$BT/aapt2" dump badging "$f" | grep -c "uses-permission: name='android.permission.INTERNET'" || true)
             echo "$(basename "$f")  签名=$FP  INTERNET=$INT"
-            case "$f" in
+            case "$(basename "$f" | tr 'A-Z' 'a-z')" in
               *online*) [ "$INT" = "1" ] || { echo "联网包缺 INTERNET：$f"; exit 1; } ;;
               *)        [ "$INT" = "0" ] || { echo "离线包带了 INTERNET：$f"; exit 1; } ;;
             esac
