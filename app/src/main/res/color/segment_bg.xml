@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 分段控件的「选中块」底色：选中 = 浮起的一块，未选 = 透明 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true" android:color="@color/segment_thumb" />
+    <item android:state_selected="true" android:color="@color/segment_thumb" />
+    <item android:color="@android:color/transparent" />
+</selector>

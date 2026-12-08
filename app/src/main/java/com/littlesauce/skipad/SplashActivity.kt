@@ -43,6 +43,9 @@ class SplashActivity : AppCompatActivity() {
             true
         }.getOrDefault(true)
 
+        // 计时不能和上面那一串绑在一起：任何一步抛异常都不该让试用期不开始。
+        runCatching { License.init(this) }
+
         val anim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 1120L
             interpolator = PathInterpolator(0.22f, 0.61f, 0.24f, 1f)
@@ -76,7 +79,9 @@ class SplashActivity : AppCompatActivity() {
 
     private fun goNext() {
         val first = Prefs.isFirstRun(this)
-        val next = if (first) OnboardingActivity::class.java else MainActivity::class.java
+        // v1.22.0：首次启动先进「介绍页」（可左右滑动，滑到最后才是权限引导）。
+        // 介绍页自己会 setFirstRunDone，所以这里只按 isFirstRun 分流，不会来回绕。
+        val next = if (first) IntroActivity::class.java else MainActivity::class.java
         startActivity(Intent(this, next))
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         finish()

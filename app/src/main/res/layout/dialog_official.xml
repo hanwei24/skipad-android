@@ -57,10 +57,19 @@
 
         <!-- 分隔 -->
         <View
+            android:id="@+id/divGet"
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="18dp"
             android:background="@color/card_border" />
+
+        <!-- 下载：v1.23.0 起整块挂在一个容器上，售卖版要能一次全藏掉
+             （只藏链接藏不住二维码，用户照样能扫出来去下公测包）。 -->
+        <LinearLayout
+            android:id="@+id/blkGet"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
         <!-- 下载 -->
         <TextView
@@ -113,6 +122,7 @@
             android:text="@string/official_qr_hint"
             android:textColor="@color/text_tertiary"
             android:textSize="10sp" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>
 

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    online 版专属清单：只做一件事 —— 申请网络权限。
+
+    离线版（clean / dev）不包含这个文件，所以它们的 APK 里根本没有
+    android.permission.INTERNET，系统层面就不可能联网。这是刻意的：
+    首页那句「没有申请网络权限，所以它永远不会偷偷上传任何东西」
+    必须靠 Manifest 兜住，不能只靠代码自觉。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!--
+        v1.24.14：自更新（只在 online / devOnline 打开，见 build.gradle.kts 的 HAS_UPDATE）。
+
+        REQUEST_INSTALL_PACKAGES 只给了「拉起系统安装器」的资格，**不等于**能静默安装：
+        用户仍要在系统里允许「安装未知应用」，装的时候还要点一次确认。
+        离线变体没有这份清单，所以它们连这个权限都没有。
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- 复用主清单里已有的 FileProvider（authorities = ${applicationId}.fileprovider，
+         @xml/file_paths 里已经加了 updates/ 目录），不再重复声明第二个 provider。 -->
+
+</manifest>

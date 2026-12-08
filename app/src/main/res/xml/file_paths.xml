@@ -8,4 +8,7 @@
 -->
 <paths>
     <cache-path name="feedback" path="feedback/" />
+    <!-- 自更新下载的 APK（v1.24.14）：联网变体才会用到。 -->
+    <external-files-path name="updates" path="updates/" />
+    <cache-path name="updates_cache" path="updates/" />
 </paths>

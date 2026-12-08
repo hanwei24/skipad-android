@@ -1,149 +1,327 @@
 <resources>
-    <string name="app_name">跳跳</string>
-    <string name="service_label">跳跳·开屏跳过</string>
-    <string name="app_tagline">开屏广告自动跳过 · 本地离线 · 无广告无弹窗</string>
-    <string name="master_switch_desc">识别到跳过按钮立即点击</string>
-    <string name="service_description">监听应用启动后的窗口变化，自动识别开屏广告上的「跳过 / Skip」按钮并模拟点击。本服务不采集、不上传任何内容。</string>
+  <string name="app_name">跳跳</string>
+  <string name="service_label">屏幕助手</string>
+  <string name="app_tagline">开屏广告自动跳过 · 本地离线 · 无广告无弹窗</string>
+  <string name="master_switch_desc">识别到跳过按钮立即点击</string>
+  <string name="service_description">监听应用启动后的窗口变化，自动识别开屏广告上的「跳过 / Skip」按钮并模拟点击。本服务不采集、不上传任何内容。</string>
+  <!-- 状态 -->
+  <string name="status_running">运行中</string>
+  <string name="status_off">未开启</string>
+  <string name="status_stale">已启用但未运行</string>
+  <string name="status_stale_hint">应用更新后系统会解除无障碍绑定，设置里看着是开的但服务没跑。请把开关关掉再重新打开一次。</string>
+  <string name="status_revoked">已被系统关闭</string>
+  <string name="status_revoked_hint">你之前开过，但系统把它关掉了——覆盖安装新版本、清理后台或重启「无障碍」设置都会这样。去重新打开一次就行，不用重装。</string>
+  <string name="health_dead">⚠ 无障碍在设置里是开着的，但服务没有在跑\n系统（尤其澎湃/小米）会在装包、清后台、省电策略之后把它悄悄掐掉。点这里重新打开一次。</string>
+  <string name="health_revoked">⚠ 系统把无障碍关掉了，现在设置里已经没有「专注」\n装新包、清后台、重启无障碍设置都会这样。点这里重新打开一次，不用重装。</string>
+  <string name="health_stale">⚠ 无障碍连接像是僵住了：已经两分钟没收到任何窗口事件\n点这里进设置把开关关掉再打开一次（不用重装）。</string>
+  <string name="health_dead_title">无障碍被系统关掉了</string>
+  <string name="health_dead_body">设置里看着是开的，但服务其实没有在跑，所以这段时间一个广告都不会跳。\n\n这不是安装包坏了。点「去打开」把开关关掉再重新打开一次就行。</string>
+  <string name="health_go">去打开</string>
+  <!-- 引导页：安全提示 -->
+  <string name="ob_safety_title">先读这段：它到底能碰什么</string>
+  <string name="ob_safety_body">无障碍权限很敏感。这个应用只做三件事：读当前这一屏的控件文字（比如「跳过 5」）、判断它是不是开屏广告、需要时点一下那个按钮。\n\n它不会读你输入框里的内容，不会看你的聊天记录，不联网，不转账，也不发起任何支付。「没有网络权限」这一条可以在系统设置的权限列表里自行核对。\n\n因为能读屏，所以安装包有没有被人改过就很关键——改了包的人能往里面加任何代码。这个应用在启动时会校验自己的签名，对不上就完全不工作。</string>
+  <string name="ob_safety_fp">官方指纹  %1$s</string>
+  <string name="ob_safety_share">把这个指纹一起发给朋友：他在首页「官方版本」那一行看到同样的字符，才说明拿到的是原版。</string>
+  <!-- 设置行副标题（v1.21.5 统一入口样式） -->
+  <string name="row_onboarding_sub">重看原理、权限和各品牌设置路径</string>
+  <string name="row_learned_empty">还没有记住任何应用 · 成功跳过一次就会记下来</string>
+  <string name="row_learned_count">已记住 %1$d 个应用的跳过按钮 · 点开可查看或清空</string>
+  <string name="row_learned_badge">%1$d 条</string>
+  <string name="row_gesture_sub">检查本机能不能用坐标点击兜底</string>
+  <string name="row_capture_title">日志文件位置 / 清理</string>
+  <string name="row_capture_sub">看占用多大、或一键清空（排查问题时才需要）</string>
+  <string name="hint_not_skipped">这次好像没跳过去</string>
+  <string name="hint_not_skipped_action">生成反馈</string>
+  <string name="diagnose_running_hint">正在逐项检查，稍等一下；查完会列出每一项的结果和处理办法</string>
+  <string name="row_feedback_title">跳不过广告？生成反馈包</string>
+  <string name="row_feedback_sub">本机打包成一份文件，你决定发给谁 —— 应用自己不联网</string>
+  <!-- 官方版本校验 -->
+  <string name="official_fp_title">这台的签名指纹</string>
+  <string name="official_fp_howto">官方发布的永远是这一串。别人发给你安装包时，让他把指纹一起发过来，你装好后在这里对一下即可。</string>
+  <string name="official_get_title">去哪下最新版</string>
+  <string name="official_get_body">新版本只发百度网盘。点下面的链接可以复制，或用「用网盘打开」直接跳转。</string>
+  <string name="official_qr_hint">截图发人也能扫，别人拿到的就是官方原版</string>
+  <string name="official_checking">正在校验安装包</string>
+  <string name="official_ok">官方原版</string>
+  <string name="official_hint">这个应用能读屏幕控件、能模拟点击，所以安装包必须验明正身。下面是本次安装的签名指纹，官方发布的永远是同一串。</string>
+  <string name="official_fp_label">指纹 %1$s</string>
+  <string name="official_bad">不是官方版本</string>
+  <string name="official_tampered">⚠ 这个安装包的签名和官方版本对不上，说明它被人改过、重新打包了。\n\n改包的人可以往里面加任何东西——偷读密码框、偷偷点转账、塞广告。为了你自己的钱和账号，请立刻卸载，回到官方渠道重新安装。\n\n这个版本已被强制停止工作：它不会读你的屏幕，也不会点任何东西。</string>
+  <string name="official_hero_ok">官方原版 · %1$s</string>
+  <string name="official_hero_bad">⚠ 非官方版本 · 功能已停用</string>
+  <!-- 更新方式 -->
+  <string name="update_title_offline">以后怎么更新</string>
+  <string name="update_body">这个应用没有申请网络权限（所以它永远不会偷偷上传任何东西），代价是不会自动检查更新。\n新版本只发在百度网盘，复制下面的链接自己去看。</string>
+  <string name="update_copy">复制链接</string>
+  <string name="update_open">用网盘打开</string>
+  <string name="update_copied">链接已复制，去百度网盘粘贴即可</string>
+  <string name="update_open_failed">这台设备上没有能打开网盘链接的应用，先复制链接再手动打开</string>
+  <string name="open_settings_hint">开启后即可自动跳过开屏广告。Android 13 及以上侧载应用会命中「受限设置」保护，需要先点「允许受限设置」。</string>
+  <string name="open_a11y">去开启</string>
+  <string name="close_a11y">去关闭</string>
+  <!-- 主界面 -->
+  <string name="master_switch">自动跳过开屏广告</string>
+  <string name="appearance">外观</string>
+  <string name="theme_follow">跟随系统</string>
+  <string name="theme_light">白色</string>
+  <string name="theme_dark">黑色</string>
+  <string name="advanced">高级</string>
+  <string name="gesture_switch">支持手势点击（兜底）</string>
+  <string name="gesture_hint">部分应用不响应无障碍点击时，退回到屏幕坐标点击。</string>
+  <string name="toast_switch">跳过时提示</string>
+  <string name="toast_hint">在屏幕中下方弹出「成功跳过广告！」气泡，2 秒消失。</string>
+  <string name="loose_switch">宽松识别</string>
+  <string name="loose_hint">阈值降到 45 分，识别更多边缘形态。漏点严重时再开。</string>
+  <string name="aggressive_switch">激进兜底</string>
+  <string name="aggressive_hint">完全识别不到时，启动后盲点右上角两次。可能误触。</string>
+  <string name="smart_blind_switch">广告容器智能盲点</string>
+  <string name="smart_blind_hint">只在识别到 splash / ad_container 这类开屏广告容器、且树里没有任何按钮时才按机型锚点轻点（迅雷这类自绘广告只能这样）。</string>
+  <string name="learn_switch">按应用记忆</string>
+  <string name="learn_hint">成功跳过一次就把那个按钮记下来，下次进同一个应用第一拍直接点，不用再等放宽。</string>
+  <!-- 诊断 -->
+  <string name="diagnostics">诊断</string>
+  <string name="no_log_yet">还没有运行记录。开启服务后打开任意应用试试。</string>
+  <string name="scan_now">扫描当前屏幕</string>
+  <string name="show_logs">运行日志</string>
+  <string name="self_test">全面模拟跳广告</string>
+  <string name="device_check">设备自检</string>
+  <string name="learned_rules">记忆规则</string>
+  <string name="diag_switch">记录识别现场（排查用）</string>
+  <string name="diag_switch_hint">每次识别都把这一屏的完整控件树存下来，事后查 hop 不过的原因</string>
+  <string name="capture_switch">持续记录日志（排查用）</string>
+  <string name="capture_switch_hint">运行过程持续写文件，重启不丢；只在复现问题时开</string>
+  <string name="gesture_test">手势自测（能否坐标点击）</string>
+  <string name="onboarding">首次设置向导</string>
+  <!-- 应用列表 -->
+  <string name="app_list_title">应用管理</string>
+  <string name="app_list_hint">关掉的应用不会被跳过。看广告换奖励的应用（如 biubiu 加速器）默认已保护。</string>
+  <string name="protected_tag">已保护</string>
+  <!-- 提示窗 -->
+  <string name="toast_skipped">成功跳过广告！</string>
+  <!-- 引导 -->
+  <!-- ================= v1.21.0 首次使用引导 ================= -->
+  <string name="guide_title">先花一分钟，把跳跳过起来</string>
+  <string name="guide_subtitle">它是怎么跳过广告的 + 要开哪些权限 + 各品牌设置路径</string>
+  <string name="guide_how_title">它是怎么做到「自动跳过」的</string>
+  <string name="guide_how_body">
+    <b>1 · 监听</b>\n应用切到前台时，系统会把「窗口变化」事件发给无障碍服务。\n\n<b>2 · 读取</b>\n只读当前这一屏的控件文字、描述和 id（比如一个写着「跳过 5」的按钮）。不读内容、不截屏、不联网。\n\n<b>3 · 判断</b>\n三级证据：精确文案（跳过 / Skip / 3 秒后跳过）→ 描述或 id 佐证 → 裸数字加四角佐证；同时判断这一页是不是广告页（广告字样、全屏大图、整屏广告壳、空白启动页）。都过才允许点。\n\n<b>4 · 点击</b>\n先让系统帮点；点不动就按坐标点（很多广告 SDK 用自绘按钮，无障碍读不到）。成功后记住这个按钮，下次进同一个应用第一拍就点。</string>
+  <string name="guide_how_note">为什么不会乱点：只有「本拍确实像广告页」才允许点；一进应用主界面（可点控件 ≥10 且没有任何广告特征）立刻收工；3 秒内不会重复点同一位置。整个过程没有 root、没有 Xposed、没有网络权限。</string>
+  <string name="guide_perm_title">需要开哪些权限</string>
+  <string name="guide_perm_body">
+    <b>必需 · 无障碍服务</b>\n唯一必需的权限：读取屏幕控件 + 模拟点击。没有它就完全不能工作。\n\n<b>建议 · 自启动 / 后台运行</b>\n否则重启手机或被系统清理后，服务不会自己回来。\n\n<b>不需要 · 网络、存储、通知、悬浮窗</b>\n应用没有申请网络权限，识别与点击全部在本机完成。</string>
+  <string name="guide_open_a11y">去开启无障碍</string>
+  <string name="guide_open_autostart">去开自启动</string>
+  <string name="guide_a11y_ok">✓ 无障碍服务已开启，可以用了</string>
+  <string name="guide_a11y_todo">○ 还没开启无障碍服务 —— 这是跳跳工作的前提</string>
+  <string name="guide_brand_title">各品牌怎么开（照着点就行）</string>
+  <string name="guide_brand_body">
+    <b>小米 / Redmi（HyperOS、MIUI）</b>\n设置 → 更多设置 → 无障碍 → 视觉 → 已下载的服务 → 屏幕助手。\n开关是灰的或提示「受限制的设置」：先在 应用信息 → 右上角 ⋮ → 允许受限制的设置，再回来开。\n\n<b>华为（EMUI，非鸿蒙）</b>\n设置 → 辅助功能 → 无障碍 → 已安装的服务 → 屏幕助手。\n\n<b>荣耀（MagicOS）</b>\n设置 → 辅助功能 → 无障碍 → 已下载的服务 → 屏幕助手。\n\n<b>vivo（OriginOS / Funtouch）</b>\n设置 → 快捷与辅助 → 无障碍 → 已下载的服务 → 跳跳；再到 i 管家 → 应用管理 → 自启动 放行。\n\n<b>OPPO / 一加（ColorOS）</b>\n设置 → 系统设置 → 无障碍 → 已下载的服务 → 跳跳；自启动在 手机管家 → 权限隐私 → 自启动管理。\n\n<b>三星（One UI）</b>\n设置 → 辅助功能 → 已安装的服务 → 屏幕助手。\n\n其它品牌：都在「设置 → 无障碍 / 辅助功能」里，只是叫法不同（已安装的服务、已下载的服务）。</string>
+  <string name="guide_dev_title">开发者模式（可选，绝大多数人不用开）</string>
+  <string name="guide_dev_body">只在两种情况下需要：想在电脑上看日志（USB 调试），或想关掉系统动画来排查「跳过慢半拍」。\n\n<b>开启方法：进「关于手机」连点版本号 7 次</b>\n小米：设置 → 我的设备 → 全部参数与信息 → 连点「HyperOS / MIUI 版本」\n华为 EMUI：设置 → 关于手机 → 连点「版本号」\nvivo：设置 → 系统管理 → 关于手机 → 连点「软件版本号」\nOPPO：设置 → 关于本机 → 连点「版本号」\n三星：设置 → 关于手机 → 软件信息 → 连点「编译编号」\n\n跳跳在普通模式下就能用，开发者选项只是为了排查问题。</string>
+  <string name="guide_check_title">本机自检</string>
+  <string name="guide_done">开始使用</string>
+  <string name="guide_privacy">跳跳不联网、不上报、不截屏；记忆规则只保存控件 id / 文案 / 相对位置。\n作者 HAN WEI · 本地离线运行</string>
+  <string name="author_name">作者：HAN WEI</string>
+  <string name="author_mail">2163629788@qq.com</string>
+  <string name="version_hint">点版本号看更新记录　·　点「官方原版」核对指纹或去下载</string>
+  <string name="changelog_title">更新记录</string>
+  <string name="changelog_current">当前</string>
+  <string name="changelog_close">知道了</string>
+  <string name="sim_activity_label">模拟广告（排查用）</string>
+  <string name="gesture_activity_label">手势自测</string>
+  <string name="diag_group_warn">以下是排查工具，正常使用不需要开启。它们会往本机写日志或打开模拟页，只在遇到「某个应用跳不过」时才需要动。</string>
+  <string name="sim_warn_title">这是排查用的模拟功能</string>
+  <string name="sim_warn_body">它会依次打开几个假的广告页，看你手机上能不能正常跳掉。\n\n什么时候用：某个应用老是跳不过，想确认是「识别不出来」还是「系统不让点」的时候。\n\n正常运行不需要碰它。模拟期间会临时忽略记忆规则，也不会把模拟结果记进你的数据。</string>
+  <string name="warn_section">需要注意</string>
+  <!-- 警示文案：按优先级从「不修就完全不工作」到「有点副作用」，界面按这个顺序排 -->
+  <string name="warn_p0_a11y">无障碍服务没在运行，就算认出跳过按钮也点不下去。</string>
+  <string name="warn_p0_master">总开关是关着的，功能完全不生效。</string>
+  <!-- v1.22.1：运行期安全巡检发现的环境异常 -->
+  <string name="warn_p0_guard">安全巡检发现异常：%1$s（点一下确认已知晓）</string>
+  <string name="warn_p1_tamper">当前安装包不是官方原版。为防止被改包，点击已被禁用。</string>
+  <string name="warn_p1_loose">宽松识别开着：阈值降到 45 分，可能误点非广告按钮。只有漏点严重时才需要开。</string>
+  <string name="warn_p1_aggressive">激进模式开着：会尝试更多边缘形态，误点概率随之上升。</string>
+  <string name="warn_p2_diag">诊断模式开着，会持续写调试日志。日常使用不需要开。</string>
+  <string name="warn_p2_capture">行为采样开着，会记录页面结构，占用空间会慢慢变大。</string>
+  <string name="warn_p2_fails">最近有 %1$d 个应用跳不过，可以到下方应用列表里逐个排查。</string>
+  <string name="rule_lib_title">识别库</string>
+  <string name="rule_lib_sub">%1$d 个应用有专属特征 · %2$d 条词条 · 点开看明细</string>
+  <string name="rule_lib_page_title">识别库</string>
+  <string name="rule_lib_page_sub">这里能看到本机到底认哪些字、哪些应用有专属特征、四道闸门有没有生效。全部只读，数据在构建时就固定下来了。</string>
+  <!-- 自定义规则（v1.21.18） -->
+  <string name="custom_title">自定义规则</string>
+  <string name="custom_sub">某个应用的跳过按钮，跳跳认不出来？在这里教它一次：这个应用里，写着什么字（或叫什么 id）的按钮就是跳过键。下次再遇到就认得。</string>
+  <string name="custom_empty">还没有自定义规则。\n\n最常见的例子：某个小应用的开屏按钮写着「点我开始」，不在跳跳的词表里，所以跳不掉。在这里加一条「应用 = 那个应用，按文案，值 = 点我开始」，之后它就能跳了。</string>
+  <string name="custom_add">加一条规则</string>
+  <string name="custom_note">能到什么效果：命中后算「强证据」，比通用词表更确定。但它仍然要满足三个条件才会真的点 —— 是个小控件、在屏幕的四个角、当前页不是升级/会员这类弹窗。\n\n所以它只会让「该点的别漏」，不会让「不该点的多点了」。\n\n全部存在本机，不联网、不上报，随时可以删。</string>
+  <string name="custom_dlg_pkg_hint">第一步：是哪个应用。</string>
+  <string name="custom_dlg_pkg">点这里选应用</string>
+  <string name="custom_pick_app">选一个应用</string>
+  <string name="custom_pick_app_title">哪个应用里跳不过？</string>
+  <string name="custom_show_system">显示系统应用</string>
+  <string name="custom_only_user">只看自己装的应用</string>
+  <string name="custom_no_apps">没有可选的应用。列表只列桌面上有图标的那些，找不到就打开「显示系统应用」再看看。</string>
+  <string name="custom_recent">最近打开</string>
+  <string name="custom_dlg_step2">第二步：这个跳过键怎么认？</string>
+  <string name="custom_dlg_step3">第三步：保存后立即生效，不用重启服务。回到那个应用，下次进开屏就会按这条规则判定。</string>
+  <string name="custom_kind_text_hint">比如「点我开始」「继续观看」—— 照抄按钮上的字，不要加引号</string>
+  <string name="custom_kind_id_hint">比如 tv_skip_btn —— 按钮的资源 id，去掉前面的「包名:id/」</string>
+  <string name="custom_kind_text">按文案</string>
+  <string name="custom_kind_id">按 id</string>
+  <string name="custom_dlg_value">跳过键的文案或 id</string>
+  <string name="custom_save">保存</string>
+  <string name="custom_cancel">取消</string>
+  <string name="custom_need_value">要填文案或 id</string>
+  <string name="custom_need_app">先选一个应用</string>
+  <string name="custom_saved">已添加</string>
+  <string name="custom_dup">这条规则已经有了</string>
+  <string name="custom_delete">删除</string>
+  <string name="custom_delete_title">删掉这条规则？</string>
+  <string name="custom_row_title">自定义规则</string>
+  <string name="custom_sub_short_empty">给没覆盖到的应用补一条：告诉它跳过键长什么样</string>
+  <string name="custom_sub_short">已加 %1$d 条，点开可以增删</string>
+  <!-- v1.21.18 广告场景压测 -->
+  <string name="stress_title">广告场景压测</string>
+  <string name="stress_sub">把七种广告形态依次跑一遍，看识别能不能跳掉、会不会误点。全程只在本机做，不需要联网，也不会碰你的任何数据。</string>
+  <string name="stress_idle">准备开始…</string>
+  <string name="stress_section_rows">逐项结果</string>
+  <string name="stress_restart">重新跑一遍</string>
+  <string name="stress_export">导出结果</string>
+  <string name="stress_footnote">跑的时候请不要自己滑屏幕 —— 每一项都是「打开一个假广告页 → 等它自己关 → 看有没有被跳掉」。中途可以按返回退出，已经跑完的项会保留。</string>
+  <!-- v1.22.1：有项没过时的上报引导 -->
+  <string name="stress_report_title">有项没过，把结果发给作者</string>
+  <string name="stress_report_body">生成一份反馈包（本机自检 + 七项结果 + 最近的识别日志，不含任何页面内容），点下面按钮会弹出分享面板，选「邮箱」发到 2163629788@qq.com 即可。\n\n注意：第 4 项「服务被系统解绑后自动重绑」在小米 / 红米上通常是红的 —— 强停后系统不会再自己把无障碍绑回去，这是机型的限制，不是这套规则的问题。</string>
+  <string name="stress_report_send">生成反馈包并发送</string>
+  <string name="stress_report_fail">生成失败，请改用「导出结果」</string>
+  <string name="stress_step_fmt">第 %1$d / %2$d 项 · %3$s</string>
+  <string name="stress_tally_fmt">已跑 %1$d/%2$d · 通过 %3$d · 未过 %4$d</string>
+  <string name="stress_pending">待跑</string>
+  <string name="stress_done_ok">%1$d 项全部通过</string>
+  <string name="stress_done_bad">有 %1$d 项没过</string>
+  <string name="stress_done_desc">可以点「导出结果」把每项的判定附进反馈包，或点「重新跑一遍」再测一次。</string>
+  <string name="stress_step_ok">✓ 已完成 %1$d/%2$d：%3$s</string>
+  <string name="stress_step_bad">✗ 未通过 %1$d/%2$d：%3$s</string>
+  <!-- 在线规则同步（online 版） -->
+  <string name="online_title">在线规则库</string>
+  <string name="online_sub">从 GKD 社区订阅拉一份公开的规则库，抽出里面「跳过 / 关闭」相关的文案和关闭键资源名，
+和安装包里已经编译好的词表做差集，只把多出来的那部分作为额外证据参与判定。\n\n这不是端侧 AI，也不是模型自己学，就是下载别人整理好的词条。</string>
+  <string name="online_sources">订阅源（任一成功即可）</string>
+  <string name="online_sync">立即同步</string>
+  <string name="online_clear">清空在线规则</string>
+  <string name="online_pros_title">联网版的优点</string>
+  <string name="online_cons_title">联网版的代价</string>
+  <string name="online_footnote">离线版（这个安装包之外的另一个版本）不申请网络权限，所以不存在这一段功能，也不需要信任任何服务器。两个版本共用同一份编译进安装包的词表，区别只在于「能不能再多拿一份社区订阅」。</string>
+  <string name="online_state_none">还没有同步过。点「立即同步」会依次尝试上面的订阅源。</string>
+  <string name="online_state_fmt">已同步 %1$d 条文案 · %2$d 个 id\n来源：%3$s\n时间：%4$s</string>
+  <string name="online_syncing">正在同步…</string>
+  <string name="online_sync_ok">同步完成：新增 %1$d 条文案、%2$d 个 id（源里一共抽出 %3$d / %4$d）</string>
+  <string name="online_sync_fail">没同步成功：%1$s</string>
+  <string name="online_cleared">已清空在线规则，判定回到只用安装包内的词表</string>
+  <string name="online_source_tap">点一下用这个源同步</string>
+  <!-- 版本说明（离线版 / 联网版） -->
+  <string name="flavor_title">版本说明</string>
+  <string name="flavor_badge_offline">纯离线版 · CLEAN</string>
+  <string name="flavor_badge_online">联网版 · ONLINE</string>
+  <string name="flavor_offline_title">这个版本永远不联网</string>
+  <string name="flavor_offline_sub">安装包里没有申请网络权限。规则库是编译期定死的，全部内容随安装包走 —— 理论上你拔了网线它也一样工作。</string>
+  <string name="flavor_online_title">这个版本可以从社区同步规则</string>
+  <string name="flavor_online_sub">多一个网络权限，可以从 GKD 社区订阅把新出现的跳过文案与关闭键资源名补进来。同一份判定逻辑，只是词表能跟着社区变长。</string>
+  <string name="flavor_pros">优点</string>
+  <string name="flavor_cons">代价</string>
+  <string name="flavor_other">另一个版本是什么样</string>
+    <string name="flavor_legal">数据来源与许可</string>
+  <string name="flavor_foot_offline">想换版本：两个版本包名不同（这个不带后缀，联网版是 .online），可以同时装，装完在无障碍里选要用的那个。</string>
+  <string name="flavor_foot_online">想换版本：两个版本包名不同（这个是 .online 后缀），可以同时装。不想再联网就装纯离线版，那个版本的 Manifest 里没有 INTERNET 权限。</string>
+  <string name="flavor_entry">版本说明与优缺点</string>
+  <string name="flavor_entry_sub_offline">纯离线版 · 没有网络权限 · 规则随安装包</string>
+  <string name="flavor_entry_sub_online">联网版 · 可从社区订阅同步规则</string>
 
-    <!-- 状态 -->
-    <string name="status_running">运行中</string>
-    <string name="status_off">未开启</string>
-    <string name="status_stale">已启用但未运行</string>
-    <string name="status_stale_hint">应用更新后系统会解除无障碍绑定，设置里看着是开的但服务没跑。请把开关关掉再重新打开一次。</string>
-    <string name="status_revoked">已被系统关闭</string>
-    <string name="status_revoked_hint">你之前开过，但系统把它关掉了——覆盖安装新版本、清理后台或重启「无障碍」设置都会这样。去重新打开一次就行，不用重装。</string>
-
-    <!-- 引导页：安全提示 -->
-    <string name="ob_safety_title">先读这段：它到底能碰什么</string>
-    <string name="ob_safety_body">无障碍权限很敏感。这个应用只做三件事：读当前这一屏的控件文字（比如「跳过 5」）、判断它是不是开屏广告、需要时点一下那个按钮。\n\n它不会读你输入框里的内容，不会看你的聊天记录，不联网，不转账，也不发起任何支付。「没有网络权限」这一条可以在系统设置的权限列表里自行核对。\n\n因为能读屏，所以安装包有没有被人改过就很关键——改了包的人能往里面加任何代码。这个应用在启动时会校验自己的签名，对不上就完全不工作。</string>
-    <string name="ob_safety_fp">官方指纹  %1$s</string>
-    <string name="ob_safety_share">把这个指纹一起发给朋友：他在首页「官方版本」那一行看到同样的字符，才说明拿到的是原版。</string>
-
-    <!-- 设置行副标题（v1.21.5 统一入口样式） -->
-    <string name="row_onboarding_sub">重看原理、权限和各品牌设置路径</string>
-    <string name="row_learned_empty">还没有记住任何应用 · 成功跳过一次就会记下来</string>
-    <string name="row_learned_count">已记住 %1$d 个应用的跳过按钮 · 点开可查看或清空</string>
-    <string name="row_learned_badge">%1$d 条</string>
-    <string name="row_gesture_sub">检查本机能不能用坐标点击兜底</string>
-    <string name="row_capture_title">日志文件位置 / 清理</string>
-    <string name="row_capture_sub">看占用多大、或一键清空（排查问题时才需要）</string>
-    <string name="hint_not_skipped">这次好像没跳过去</string>
-    <string name="hint_not_skipped_action">生成反馈</string>
-
-    <string name="diagnose_running_hint">正在逐项检查，稍等一下；查完会列出每一项的结果和处理办法</string>
-
-    <string name="row_feedback_title">跳不过广告？生成反馈包</string>
-    <string name="row_feedback_sub">本机打包成一份文件，你决定发给谁 —— 应用自己不联网</string>
-
-    <!-- 官方版本校验 -->
-    <string name="official_fp_title">这台的签名指纹</string>
-    <string name="official_fp_howto">官方发布的永远是这一串。别人发给你安装包时，让他把指纹一起发过来，你装好后在这里对一下即可。</string>
-    <string name="official_get_title">去哪下最新版</string>
-    <string name="official_get_body">新版本只发百度网盘。点下面的链接可以复制，或用「用网盘打开」直接跳转。</string>
-    <string name="official_qr_hint">截图发人也能扫，别人拿到的就是官方原版</string>
-
-    <string name="official_checking">正在校验安装包</string>
-    <string name="official_ok">官方原版</string>
-    <string name="official_hero_ok">官方原版 · %1$s</string>
-    <string name="official_hero_bad">⚠ 非官方版本 · 功能已停用</string>
-    <string name="official_hint">这个应用能读屏幕控件、能模拟点击，所以安装包必须验明正身。下面是本次安装的签名指纹，官方发布的永远是同一串。</string>
-    <string name="official_fp_label">指纹 %1$s</string>
-    <string name="official_bad">不是官方版本</string>
-    <string name="official_tampered">⚠ 这个安装包的签名和官方版本对不上，说明它被人改过、重新打包了。\n\n改包的人可以往里面加任何东西——偷读密码框、偷偷点转账、塞广告。为了你自己的钱和账号，请立刻卸载，回到官方渠道重新安装。\n\n这个版本已被强制停止工作：它不会读你的屏幕，也不会点任何东西。</string>
-
-    <!-- 更新方式 -->
-    <string name="update_title">以后怎么更新</string>
-    <string name="update_body">这个应用没有申请网络权限（所以它永远不会偷偷上传任何东西），代价是不会自动检查更新。\n新版本只发在百度网盘，复制下面的链接自己去看。</string>
-    <string name="update_copy">复制链接</string>
-    <string name="update_open">用网盘打开</string>
-    <string name="update_copied">链接已复制，去百度网盘粘贴即可</string>
-    <string name="update_open_failed">这台设备上没有能打开网盘链接的应用，先复制链接再手动打开</string>
-    <string name="open_settings_hint">开启后即可自动跳过开屏广告。Android 13 及以上侧载应用会命中「受限设置」保护，需要先点「允许受限设置」。</string>
-
-    <string name="open_a11y">去开启</string>
-    <string name="close_a11y">去关闭</string>
-
-    <!-- 主界面 -->
-    <string name="master_switch">自动跳过开屏广告</string>
-    <string name="appearance">外观</string>
-    <string name="theme_follow">跟随系统</string>
-    <string name="theme_light">白色</string>
-    <string name="theme_dark">黑色</string>
-    <string name="advanced">高级</string>
-    <string name="gesture_switch">支持手势点击（兜底）</string>
-    <string name="gesture_hint">部分应用不响应无障碍点击时，退回到屏幕坐标点击。</string>
-    <string name="toast_switch">跳过时提示</string>
-    <string name="toast_hint">在屏幕中下方弹出「成功跳过广告！」气泡，2 秒消失。</string>
-    <string name="loose_switch">宽松识别</string>
-    <string name="loose_hint">阈值降到 45 分，识别更多边缘形态。漏点严重时再开。</string>
-    <string name="aggressive_switch">激进兜底</string>
-    <string name="aggressive_hint">完全识别不到时，启动后盲点右上角两次。可能误触。</string>
-    <string name="smart_blind_switch">广告容器智能盲点</string>
-    <string name="smart_blind_hint">只在识别到 splash / ad_container 这类开屏广告容器、且树里没有任何按钮时才按机型锚点轻点（迅雷这类自绘广告只能这样）。</string>
-    <string name="learn_switch">按应用记忆</string>
-    <string name="learn_hint">成功跳过一次就把那个按钮记下来，下次进同一个应用第一拍直接点，不用再等放宽。</string>
-
-    <!-- 诊断 -->
-    <string name="diagnostics">诊断</string>
-    <string name="no_log_yet">还没有运行记录。开启服务后打开任意应用试试。</string>
-    <string name="scan_now">扫描当前屏幕</string>
-    <string name="show_logs">运行日志</string>
-    <string name="self_test">全面模拟跳广告</string>
-    <string name="device_check">设备自检</string>
-    <string name="learned_rules">记忆规则</string>
-    <string name="diag_switch">记录识别现场（排查用）</string>
-    <string name="diag_switch_hint">每次识别都把这一屏的完整控件树存下来，事后查 hop 不过的原因</string>
-    <string name="capture_switch">持续记录日志（排查用）</string>
-    <string name="capture_switch_hint">运行过程持续写文件，重启不丢；只在复现问题时开</string>
-    <string name="gesture_test">手势自测（能否坐标点击）</string>
-    <string name="onboarding">首次设置向导</string>
-
-    <!-- 应用列表 -->
-    <string name="app_list_title">应用管理</string>
-    <string name="app_list_hint">关掉的应用不会被跳过。看广告换奖励的应用（如 biubiu 加速器）默认已保护。</string>
-    <string name="protected_tag">已保护</string>
-
-    <!-- 提示窗 -->
-    <string name="toast_skipped">成功跳过广告！</string>
-
-    <!-- 引导 -->
-    <!-- ================= v1.21.0 首次使用引导 ================= -->
-    <string name="guide_title">先花一分钟，把跳跳过起来</string>
-    <string name="guide_subtitle">它是怎么跳过广告的 + 要开哪些权限 + 各品牌设置路径</string>
-    <string name="guide_how_title">它是怎么做到「自动跳过」的</string>
-    <string name="guide_how_body"><b>1 · 监听</b>\n应用切到前台时，系统会把「窗口变化」事件发给无障碍服务。\n\n<b>2 · 读取</b>\n只读当前这一屏的控件文字、描述和 id（比如一个写着「跳过 5」的按钮）。不读内容、不截屏、不联网。\n\n<b>3 · 判断</b>\n三级证据：精确文案（跳过 / Skip / 3 秒后跳过）→ 描述或 id 佐证 → 裸数字加四角佐证；同时判断这一页是不是广告页（广告字样、全屏大图、整屏广告壳、空白启动页）。都过才允许点。\n\n<b>4 · 点击</b>\n先让系统帮点；点不动就按坐标点（很多广告 SDK 用自绘按钮，无障碍读不到）。成功后记住这个按钮，下次进同一个应用第一拍就点。</string>
-    <string name="guide_how_note">为什么不会乱点：只有「本拍确实像广告页」才允许点；一进应用主界面（可点控件 ≥10 且没有任何广告特征）立刻收工；3 秒内不会重复点同一位置。整个过程没有 root、没有 Xposed、没有网络权限。</string>
-    <string name="guide_perm_title">需要开哪些权限</string>
-    <string name="guide_perm_body"><b>必需 · 无障碍服务</b>\n唯一必需的权限：读取屏幕控件 + 模拟点击。没有它就完全不能工作。\n\n<b>建议 · 自启动 / 后台运行</b>\n否则重启手机或被系统清理后，服务不会自己回来。\n\n<b>不需要 · 网络、存储、通知、悬浮窗</b>\n应用没有申请网络权限，识别与点击全部在本机完成。</string>
-    <string name="guide_open_a11y">去开启无障碍</string>
-    <string name="guide_open_autostart">去开自启动</string>
-    <string name="guide_a11y_ok">✓ 无障碍服务已开启，可以用了</string>
-    <string name="guide_a11y_todo">○ 还没开启无障碍服务 —— 这是跳跳工作的前提</string>
-    <string name="guide_brand_title">各品牌怎么开（照着点就行）</string>
-    <string name="guide_brand_body"><b>小米 / Redmi（HyperOS、MIUI）</b>\n设置 → 更多设置 → 无障碍 → 视觉 → 已下载的服务 → 跳跳。\n开关是灰的或提示「受限制的设置」：先在 应用信息 → 右上角 ⋮ → 允许受限制的设置，再回来开。\n\n<b>华为（EMUI，非鸿蒙）</b>\n设置 → 辅助功能 → 无障碍 → 已安装的服务 → 跳跳。\n\n<b>荣耀（MagicOS）</b>\n设置 → 辅助功能 → 无障碍 → 已下载的服务 → 跳跳。\n\n<b>vivo（OriginOS / Funtouch）</b>\n设置 → 快捷与辅助 → 无障碍 → 已下载的服务 → 跳跳；再到 i 管家 → 应用管理 → 自启动 放行。\n\n<b>OPPO / 一加（ColorOS）</b>\n设置 → 系统设置 → 无障碍 → 已下载的服务 → 跳跳；自启动在 手机管家 → 权限隐私 → 自启动管理。\n\n<b>三星（One UI）</b>\n设置 → 辅助功能 → 已安装的服务 → 跳跳。\n\n其它品牌：都在「设置 → 无障碍 / 辅助功能」里，只是叫法不同（已安装的服务、已下载的服务）。</string>
-    <string name="guide_dev_title">开发者模式（可选，绝大多数人不用开）</string>
-    <string name="guide_dev_body">只在两种情况下需要：想在电脑上看日志（USB 调试），或想关掉系统动画来排查「跳过慢半拍」。\n\n<b>开启方法：进「关于手机」连点版本号 7 次</b>\n小米：设置 → 我的设备 → 全部参数与信息 → 连点「HyperOS / MIUI 版本」\n华为 EMUI：设置 → 关于手机 → 连点「版本号」\nvivo：设置 → 系统管理 → 关于手机 → 连点「软件版本号」\nOPPO：设置 → 关于本机 → 连点「版本号」\n三星：设置 → 关于手机 → 软件信息 → 连点「编译编号」\n\n跳跳在普通模式下就能用，开发者选项只是为了排查问题。</string>
-    <string name="guide_check_title">本机自检</string>
-    <string name="guide_done">开始使用</string>
-    <string name="guide_privacy">跳跳不联网、不上报、不截屏；记忆规则只保存控件 id / 文案 / 相对位置。\n作者 HAN WEI · 本地离线运行</string>
-
-    <string name="author_name">作者：HAN WEI</string>
-    <string name="author_mail">2163629788@qq.com</string>
-    <string name="version_hint">点版本号看更新记录　·　点「官方原版」核对指纹或去下载</string>
-    <string name="changelog_title">更新记录</string>
-    <string name="changelog_current">当前</string>
-    <string name="changelog_close">知道了</string>
-
-    <string name="sim_activity_label">模拟广告（排查用）</string>
-
-    <string name="gesture_activity_label">手势自测</string>
-
-    <string name="diag_group_warn">以下是排查工具，正常使用不需要开启。它们会往本机写日志或打开模拟页，只在遇到「某个应用跳不过」时才需要动。</string>
-
-    <string name="sim_warn_title">这是排查用的模拟功能</string>
-
-    <string name="sim_warn_body">它会依次打开几个假的广告页，看你手机上能不能正常跳掉。\n\n什么时候用：某个应用老是跳不过，想确认是「识别不出来」还是「系统不让点」的时候。\n\n正常运行不需要碰它。模拟期间会临时忽略记忆规则，也不会把模拟结果记进你的数据。</string>
+  <!-- v1.24.14 自更新（只在联网版显示） -->
+  <string name="update_entry">检查更新</string>
+  <string name="update_sub">只取一份版本清单，不上传任何东西</string>
+  <string name="update_sub_checking">正在查…</string>
+  <string name="update_sub_latest">已是最新 · v%1$s</string>
+  <string name="update_sub_found">有新版本 v%1$s</string>
+  <string name="update_sub_offline">连不上，稍后再试</string>
+  <string name="update_title">发现新版本</string>
+  <string name="update_now">下载并安装</string>
+  <string name="update_ignore">忽略此版本</string>
+  <string name="update_later">以后再说</string>
+  <string name="update_downloading">正在下载…</string>
+  <string name="update_wifi_only">仅在 WiFi 下下载</string>
+  <string name="online_entry">在线规则库</string>
+  <string name="online_entry_sub">从社区订阅补词表，不改安装包</string>
+  <string name="online_state_short">已同步 %1$d 条文案 · %2$d 个 id</string>
+  <!-- 首启介绍（可左右滑动） -->
+  <string name="intro_next">下一步</string>
+  <string name="intro_start">开始使用</string>
+  <string name="intro_skip">跳过介绍</string>
+  <string name="intro_1_title">开屏广告，认出来就点掉</string>
+  <string name="intro_1_body">盯着窗口变化，一出现跳过按钮立刻点。单帧判定 0.3~2 毫秒，不用截图、不联网、不常驻轮询。</string>
+  <string name="intro_2_title">%1$d 条词 + %2$d 个应用的专属特征</string>
+  <string name="intro_2_body">词条从 %1$d 个社区规则文件编译而来：跳过 %2$d、关闭 %3$d、广告内动作 %4$d、泛跳过 %5$d、包含词元 %6$d，另有 %7$d 个关闭类 id。%8$d 个常用应用认得自己特有的跳过键。</string>
+      <string name="intro_7_title">认不出来？教它一次</string>
+    <string name="intro_7_body">某个应用的跳过键跳跳不认得，就自己去「自定义规则」教它：选那个应用，把按钮上写的字照抄进去。保存即生效，不用重启。</string>
+<string name="intro_3_title">四道闸门，宁可不点也不点错</string>
+  <string name="intro_3_body">整页出现支付/会员/升级就直接放弃；软关闭词必须先认出广告壳；小控件还得在屏幕四角；一屏文字超过 14 条就不是开屏页。这四道全过才会点。</string>
+  <string name="intro_4_title">两个版本，自己选</string>
+  <string name="intro_4_body">纯离线版：安装包里没有网络权限，规则随安装包走。联网版：多一个网络权限，可以从社区订阅同步词表。两个版本优缺点都写在应用里，包名不同，可以同时装。</string>
+  <string name="intro_5_title">内置压测，自己先跑一遍</string>
+  <string name="intro_5_body">七种广告形态自动串行跑一遍，带进度条、逐项打勾打叉，其中一项是「什么都不该做」的阴性对照。换机型前后各跑一次，就知道这套规则在新机器上行不行。</string>
+  <string name="intro_6_title">不稳就直说</string>
+  <string name="intro_6_body">启动时会自检：系统版本、无障碍是否真在跑、系统有没有锁住受限设置、能不能读到状态栏。不满足就红色写出来，不装作能用。</string>
+  <string name="safety_title">安全检查报告</string>
+  <string name="safety_sub_idle">反注入 · Hook · root · SELinux · 调试端口 · 无障碍劫持，共 12 项</string>
+  <string name="safety_copy">复制报告</string>
+  <string name="safety_share">分享</string>
+  <string name="safety_copied">报告已复制到剪贴板</string>
+  <string name="safety_dialog_title">安全自检报告</string>
+  <!-- ── 售卖版：授权与试用（v1.23.0）──────────────────────────── -->
+  <string name="lic_title">授权</string>
+  <string name="lic_banner_enter">输入卡密</string>
+  <string name="lic_sub">体验 7 天不需要卡密，功能一样不删减。想永久使用，输入卡密，或直接找作者要一张。</string>
+  <string name="lic_head_idle">正在读取状态…</string>
+  <string name="lic_detail_idle">卡密不上传、不联网，随时可以离线使用。</string>
+  <string name="lic_input_title">输入卡密</string>
+  <string name="lic_input_hint">XXXX-XXXX-XXXX-XXXX</string>
+  <string name="lic_activate">激活</string>
+  <string name="lic_paste">从剪贴板粘贴</string>
+  <string name="lic_faq_title">关于卡密</string>
+  <string name="lic_faq_body">· 卡密不绑设备。换手机、重装系统、重新下载安装包，输入同一张卡密就能恢复，次数不限。\n\n· 不联网也能激活：整个过程没有网络请求，也不会把你的信息传到任何地方。\n\n· 体验期从第一次打开算起，7 天。反复把系统时间往回拨会提前结束体验。\n\n· 卡密丢了，带上购买记录找作者补一张就行。</string>
+  <string name="lic_foot">卡密与售后：QQ 2163629788（备注来意）· 2163629788@qq.com</string>
+  <string name="lic_contact_title">需要卡密，或卡密丢了？</string>
+  <string name="lic_contact_body">只拿到安装包、还没买卡密，或者换了手机、重装后卡密找不到了 —— 直接联系我，说明来意，我把卡密发你，输进去就是永久版。</string>
+  <string name="lic_contact_qq">QQ 2163629788</string>
+  <string name="lic_contact_copy">复制 QQ 号</string>
+  <string name="lic_contact_copied">QQ 号已复制</string>
+  <string name="lic_row_title">授权与卡密</string>
+  <string name="lic_row_sub_trial">体验中 · 还剩 %1$d 天</string>
+  <string name="lic_row_sub_expired">体验已结束 · 点这里输入卡密</string>
+  <string name="lic_row_sub_active">已激活 · 永久使用</string>
+  <string name="warn_p0_license">体验期已结束，现在不会跳过任何广告。点这里输入卡密</string>
+  <string name="lic_dbg_title">调试 · 调整体验期（只在这个包里）</string>
+  <string name="lic_dbg_fresh">重置为剩 7 天</string>
+  <string name="lic_dbg_3">剩 3 天</string>
+  <string name="lic_dbg_1">剩 1 天</string>
+  <string name="lic_dbg_expired">已过期</string>
+  <string name="lic_dbg_clear">清空卡密（退回未激活）</string>
+  <string name="lic_dbg_note">这是内部测试用的入口：改的是本机的体验起点，不联网、不上报。\n验证卡密的正确姿势：先点「已过期」→ 回到首页确认红字提示出现 → 再输入卡密 → 看状态是否变成「已激活 · 永久使用」。\n正式包里没有这个面板。</string>
+  <string name="lic_dbg_soon">剩 40 秒后自动到期（等它自己走）</string>
+  <!-- v1.24.3：防失控的三种状态，用和「成功跳过」同一个底部气泡播报 -->
+  <string name="bubble_fail">没跳过 · 第%1$d次</string>
+  <string name="bubble_calm">跳不过 · 先停%1$d分钟</string>
+  <string name="bubble_calm_short">冷静中 · 还剩%1$d秒</string>
+  <string name="bubble_yield">你先来 · 我让开60秒</string>
+  <!-- v1.24.3：首页常驻的「失败冷静」入口 -->
+  <string name="calm_title">失败冷静</string>
+  <string name="calm_sub_none">跳不过的应用会自动歇一会儿，这里随时能解除</string>
+  <string name="calm_sub_active">%1$d 个应用正在冷静 · 点开可解除</string>
+  <string name="calm_badge">%1$d 个</string>
+  <string name="calm_none">现在没有应用在冷静期</string>
+  <string name="calm_dialog_title">失败冷静（%1$d 个应用）</string>
+  <string name="calm_row">%1$s\n%2$s\n失败 %3$d 次 · 还剩 %4$d 秒</string>
+  <string name="calm_dialog_hint">冷静期内不会自动点任何东西。想让它马上继续试，点「全部解除」。</string>
+  <string name="calm_release_all">全部解除</string>
+  <string name="calm_released">已解除全部应用的冷静期</string>
+    <string name="replay_activity_label">真实广告回放靶子</string>
 </resources>
-
-
-

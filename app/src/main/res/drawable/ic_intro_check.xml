@@ -1,0 +1,64 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:fillColor="#1F6E5BE8"
+        android:pathData="M54,54 m-34,0 a34,34 0 1,0 68,0 a34,34 0 1,0 -68,0" />
+
+    <!-- 手机机身 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M18,30 L60,30 A5,5 0 0 1 65,35 L65,84 A5,5 0 0 1 60,89 L18,89 A5,5 0 0 1 13,84 L13,35 A5,5 0 0 1 18,30 Z"
+        android:strokeColor="#8A7BFF"
+        android:strokeWidth="2.6" />
+
+    <!-- 三条检查项 -->
+    <path
+        android:pathData="M20,42 L24,46 L31,38"
+        android:strokeColor="#FF4BD6A0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.2" />
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M36,40 L56,40 L56,44 L36,44 Z" />
+
+    <path
+        android:pathData="M20,54 L24,58 L31,50"
+        android:strokeColor="#FF4BD6A0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.2" />
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M36,52 L56,52 L56,56 L36,56 Z" />
+
+    <path
+        android:fillColor="#33D98A2B"
+        android:pathData="M25,65 L29,73 L21,73 Z" />
+    <path
+        android:pathData="M25,65 L29,73 L21,73 Z"
+        android:strokeColor="#FFD98A2B"
+        android:strokeWidth="1.6" />
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M36,64 L56,64 L56,68 L36,68 Z" />
+
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M20,78 L56,78 L56,82 L20,82 Z" />
+
+    <!-- 放大镜 -->
+    <path
+        android:pathData="M76,46 m-14,0 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0"
+        android:strokeColor="#FF8A7BFF"
+        android:strokeWidth="3" />
+    <path
+        android:pathData="M86,57 L97,68"
+        android:strokeColor="#FF8A7BFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.4" />
+</vector>

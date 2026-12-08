@@ -17,4 +17,34 @@
     <item name="init_time" type="id" />
     <!-- 「点击穿透」靶子：广告关掉后露出的应用主界面，右上角那个按钮和跳过键位置重合 -->
     <item name="tv_mine_trap" type="id" />
+
+    <!--
+        真实广告回放靶子用的 id（v1.24.9）。
+
+        真实广告里的 viewIdResourceName 长这样：com.xunlei.downloadprovider:id/btn_skip。
+        Detector 只比最后一段（DetectorTables.sdkSkipId 里的 substringAfterLast('/')），
+        所以回放时用本应用的 id 资源声明同名资源名，无障碍读出来就是
+        com.qingkong.sky.dev:id/btn_skip —— 与真实包名无关，判定逻辑完全等价。
+
+        这些名字全部来自真机抓到的树（capture 日志的 [TREE] 段），只加不删：
+        改名会让对应夹具的 id 证据失效，回放结果就不再代表真实场景。
+    -->
+    <!-- 显式文本跳过键 -->
+    <item name="btn_skip" type="id" />
+    <item name="skipBtn" type="id" />
+    <item name="btn_jump" type="id" />
+    <item name="ll_skip" type="id" />
+    <item name="launch_click_text" type="id" />
+
+    <!-- 跳过键外层容器（没有文字，只能靠 id） -->
+    <item name="skipBtnContainer" type="id" />
+    <item name="skipButtonLayer" type="id" />
+    <item name="btn_skip_hot_zone" type="id" />
+    <item name="ms_skipView_container" type="id" />
+
+    <!-- 整屏广告壳 -->
+    <item name="ad_container" type="id" />
+    <item name="adContainer" type="id" />
+    <item name="launch_ad_layout" type="id" />
+    <item name="launch_ad_view_full" type="id" />
 </resources>

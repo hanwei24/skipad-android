@@ -1,0 +1,44 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 底光 -->
+    <path
+        android:fillColor="#1F6E5BE8"
+        android:pathData="M54,20 m-30,0 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0" />
+
+    <!-- 手机机身 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,32 L74,32 A6,6 0 0 1 80,38 L80,82 A6,6 0 0 1 74,88 L34,88 A6,6 0 0 1 28,82 L28,38 A6,6 0 0 1 34,32 Z"
+        android:strokeColor="#8A7BFF"
+        android:strokeWidth="3" />
+
+    <!-- 广告内容块 -->
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M34,40 L74,40 L74,58 L34,58 Z" />
+    <path
+        android:fillColor="#226E5BE8"
+        android:pathData="M34,64 L60,64 L60,70 L34,70 Z" />
+    <path
+        android:fillColor="#1A6E5BE8"
+        android:pathData="M34,74 L52,74 L52,80 L34,80 Z" />
+
+    <!-- 右上跳过圈 -->
+    <path
+        android:fillColor="#FF6E5BE8"
+        android:pathData="M74,44 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
+    <path
+        android:pathData="M70,41 L78,47 M78,41 L70,47"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.2" />
+
+    <!-- 光标 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M84,52 L84,68 L88,64 L91,70 L94,68 L91,62 L96,62 Z" />
+</vector>

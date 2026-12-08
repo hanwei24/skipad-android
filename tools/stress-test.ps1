@@ -403,8 +403,17 @@ if (-not $SkipReal) {
             $log = Get-Log
             $mis = ([regex]::Matches($log, '\[MISCLICK\]')).Count
             $clicked = $log -match '\[CLICK\]'
-            $taobao = (AdbRun @('shell', 'dumpsys activity activities | grep -c com.taobao')) -match '^[1-9]'
-            Record 'real' $rp ($mis -eq 0 -and -not $taobao) $mis (Get-Alive) (Get-Mem) $(if ($taobao) { '点进广告了' } elseif ($clicked) { '已点击跳过' } else { '本轮没广告' })
+            # 只看前台，不看任务栈：dumpsys activity activities 会把后台残留的淘宝任务也列出来，
+            # 上一版就是这么把「我们一次都没点」的轮次误判成「点进广告了」的。
+            $topAct = AdbRun @('shell', 'dumpsys activity activities | grep -m1 topResumedActivity')
+            $taobao = $topAct -match 'com\.taobao'
+            # 应用自己的开屏广告自动跳转不算我们的错，只有「我们点了 + 前台变淘宝」才是真点进广告
+            $bad = $taobao -and $clicked
+            $note = if ($bad) { '点进广告了' }
+                    elseif ($clicked) { '已点击跳过' }
+                    elseif ($taobao) { '应用自己跳了广告（我们零点击）' }
+                    else { '本轮没广告' }
+            Record 'real' $rp ($mis -eq 0 -and -not $bad) $mis (Get-Alive) (Get-Mem) $note
         }
     }
 }

@@ -1,0 +1,14 @@
+{
+  "name": "waimai-meituan",
+  "pkg": "com.sankuai.meituan.takeoutnew",
+  "screen": [1440, 3200],
+  "hasSkip": false,
+  "nodes": [
+    {"d":2,"c":"FrameLayout","r":[0,0,1440,3130],"i":"content"},
+    {"d":4,"c":"FrameLayout","r":[0,0,1440,3130],"i":"module_view"},
+    {"d":5,"c":"LinearLayout","r":[0,0,1440,3130],"i":"module_container"},
+    {"d":8,"c":"FrameLayout","r":[0,0,1440,3130],"k":true},
+    {"d":10,"c":"FrameLayout","r":[160,777,1280,2160],"k":true},
+    {"d":10,"c":"FrameLayout","r":[650,2213,790,2353],"k":true}
+  ]
+}

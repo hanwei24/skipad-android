@@ -65,10 +65,77 @@
             android:excludeFromRecents="true"
             android:label="@string/gesture_activity_label"
             android:theme="@style/Theme.SkipAd" />
+
+        <!-- v1.21.18：广告场景压测页。它自己串行拉起 AdTestActivity 靶子，
+             所以必须是独立 Activity（进度状态挂在本页，靶子盖一层回来还在）。 -->
+        <activity
+            android:name=".StressActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/stress_title"
+            android:theme="@style/Theme.SkipAd" />
+
+        <!-- v1.24.9：真实广告回放靶子。assets/replay/*.json 是真机抓下来的树，
+             这里按原样铺成控件，用来回归「真机上长这样」的形态。
+             exported=true 只为 adb 能直接拉起（am start -n 包名/.ReplayActivity）。 -->
+        <activity
+            android:name=".ReplayActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/replay_activity_label"
+            android:theme="@style/Theme.SkipAd" />
+
+        <!-- v1.21.18：识别库页（四个选项卡，只读展示编译期生成的规则与生效状态）。 -->
+        <activity
+            android:name=".RuleLibActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/rule_lib_page_title"
+            android:theme="@style/Theme.SkipAd" />
+
+        <!-- v1.21.18：自定义规则页（用户自己给未覆盖的应用补一条匹配规则）。 -->
+        <activity
+            android:name=".CustomRuleActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/custom_title"
+            android:theme="@style/Theme.SkipAd" />
+
+        <!-- v1.22.0：首次启动的介绍页（可左右滑动，滑到最后点「开始使用」）。 -->
+        <activity
+            android:name=".IntroActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.SkipAd" />
+
+        <!-- v1.21.18：版本说明（离线 / 联网两个版本的优缺点都写在这里）。 -->
+        <activity
+            android:name=".FlavorActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/flavor_title"
+            android:theme="@style/Theme.SkipAd" />
+
+        <!-- v1.21.18：在线规则库，只有 online 版才有入口（类本身在源码里，
+             离线版的 BuildConfig.ONLINE = false，首页不会给出入口）。 -->
+        <activity
+            android:name=".OnlineRuleActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/online_title"
+            android:theme="@style/Theme.SkipAd" />
+        <!-- v1.23.0：授权与卡密。只有售卖版（SELL=true）在首页给出入口，
+             但类本身在 main 里，方便免费版也能编译同一份代码。 -->
+        <activity
+            android:name=".LicenseActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/lic_title"
+            android:theme="@style/Theme.SkipAd" />
         <service
             android:name=".SkipAdService"
             android:exported="true"
-            android:label="@string/service_label"
+            android:label="@string/app_name"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

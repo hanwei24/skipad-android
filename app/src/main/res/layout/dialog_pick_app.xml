@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="8dp"
+    android:paddingTop="4dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:id="@+id/tvPickerSub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="6dp"
+        android:lineSpacingExtra="2dp"
+        android:textColor="@color/text_tertiary"
+        android:textSize="11.5sp" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvApps"
+        android:layout_width="match_parent"
+        android:layout_height="360dp"
+        android:clipToPadding="false"
+        android:scrollbars="vertical" />
+
+    <!-- 空态：某些 ROM 或某些状态下 queryIntentActivities 会返回空列表，
+         这时光给一个空白区域会让人以为界面坏了。 -->
+    <TextView
+        android:id="@+id/tvEmpty"
+        android:layout_width="match_parent"
+        android:layout_height="360dp"
+        android:gravity="center"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:lineSpacingExtra="3dp"
+        android:text="@string/custom_no_apps"
+        android:textColor="@color/text_tertiary"
+        android:textSize="12.5sp"
+        android:visibility="gone" />
+
+    <!-- 系统应用默认折叠：用户要补的是「桌面上那个跳不过的 App」，
+         而留在最近应用里的系统组件（智能副屏、系统界面…）恰恰是最容易被误选的东西。 -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnToggleSystem"
+        style="@style/Widget.SkipAd.Button.Text"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:text="@string/custom_show_system"
+        android:textSize="12.5sp" />
+</LinearLayout>

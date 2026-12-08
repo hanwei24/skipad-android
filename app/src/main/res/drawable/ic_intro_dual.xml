@@ -1,0 +1,65 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:fillColor="#1F6E5BE8"
+        android:pathData="M54,54 m-34,0 a34,34 0 1,0 68,0 a34,34 0 1,0 -68,0" />
+
+    <!-- 左侧手机（离线） -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M20,34 L44,34 A4,4 0 0 1 48,38 L48,78 A4,4 0 0 1 44,82 L20,82 A4,4 0 0 1 16,78 L16,38 A4,4 0 0 1 20,34 Z"
+        android:strokeColor="#FF4BD6A0"
+        android:strokeWidth="2.5" />
+    <!-- 锁 -->
+    <path
+        android:pathData="M28,58 L28,52 A4,4 0 0 1 36,52 L36,58"
+        android:strokeColor="#FF4BD6A0"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.2" />
+    <path
+        android:fillColor="#334BD6A0"
+        android:pathData="M25,58 L39,58 A2,2 0 0 1 41,60 L41,68 A2,2 0 0 1 39,70 L25,70 A2,2 0 0 1 23,68 L23,60 A2,2 0 0 1 25,58 Z" />
+    <path
+        android:pathData="M25,58 L39,58 A2,2 0 0 1 41,60 L41,68 A2,2 0 0 1 39,70 L25,70 A2,2 0 0 1 23,68 L23,60 A2,2 0 0 1 25,58 Z"
+        android:strokeColor="#FF4BD6A0"
+        android:strokeWidth="2" />
+
+    <!-- 右侧手机（联网） -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M64,34 L88,34 A4,4 0 0 1 92,38 L92,78 A4,4 0 0 1 88,82 L64,82 A4,4 0 0 1 60,78 L60,38 A4,4 0 0 1 64,34 Z"
+        android:strokeColor="#FF8A7BFF"
+        android:strokeWidth="2.5" />
+    <!-- 云 -->
+    <path
+        android:fillColor="#338A7BFF"
+        android:pathData="M70,56 A5,5 0 0 1 74,47 A6,6 0 0 1 85,48 A4.6,4.6 0 0 1 85,56 Z" />
+    <!-- 下载箭头 -->
+    <path
+        android:pathData="M76,60 L76,70 M72,66 L76,70 L80,66"
+        android:strokeColor="#FF8A7BFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.2" />
+
+    <!-- 中间分隔线（虚线在 VectorDrawable 里不支持 strokeDashArray，用三段短线代替） -->
+    <path
+        android:pathData="M54,34 L54,44"
+        android:strokeColor="#33FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.4" />
+    <path
+        android:pathData="M54,52 L54,62"
+        android:strokeColor="#33FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.4" />
+    <path
+        android:pathData="M54,70 L54,80"
+        android:strokeColor="#33FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.4" />
+</vector>

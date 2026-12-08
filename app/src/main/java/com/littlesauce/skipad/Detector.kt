@@ -3,6 +3,8 @@ package com.littlesauce.skipad
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import com.littlesauce.skipad.rule.AppTraits
+import com.littlesauce.skipad.rule.RuleTables
 import java.util.Locale
 
 /**
@@ -125,145 +127,8 @@ object Detector {
         }
     }
 
-    // ------------------------------------------------------------------ 阈值
-
-    private const val MAX_NODES = 12000
-    private const val MAX_DEPTH = 60
-    /**
-     * 单次扫描的时间预算。
-     *
-     * 早期定成 130ms 是因为「无障碍节点访问是跨进程调用，别把主线程占太久」。
-     * 真机实测（HyperOS / 1440×3200 / 百度网盘首页）一个节点大约 0.5~2ms，
-     * 130ms 只够走 60~200 个节点 —— 树一大就一刀切在预算上，日志里表现为
-     * 「节点=42 超时=true 最高分=0」，跳过键在树的后面，永远轮不到被看到。
-     * 现在放宽到 320ms（仍远低于 ANR 阈值），并且加上「命中 STRONG 立刻停」。
-     */
-    private const val BUDGET_MS = 320L
-
-    /** HINT 级的最低分。 */
-    private const val HINT_PASS = 55
-
-    /** WEAK 级的最低分（比 HINT 更高，因为它天然更不可靠）。 */
-    private const val WEAK_PASS = 70
-
-    // ------------------------------------------------------------------ 文本规则
-
-    /** 精确的跳过文案：命中即认，与位置无关。 */
-    private val STRONG_CN = listOf(
-        Regex("^跳过$"),
-        Regex("^跳过广告$"),
-        Regex("^关闭广告$"),
-        Regex("^点击跳过$"),
-        Regex("^跳过\\s*\\d+\\s*[sS秒]?$"),
-        Regex("^跳过\\s*广告\\s*\\d*\\s*[sS秒]?$"),
-        Regex("^跳过\\s*[|｜].*$"),
-        Regex("^\\d+\\s*[sS秒]?\\s*[|｜]\\s*跳过.*$"),
-        // v1.10.0：各家 SDK 的花式写法
-        Regex("^\\d+\\s*[sS秒]\\s*后?\\s*跳过.*$"),          // 3秒后跳过 / 3s后跳过
-        Regex("^\\d+\\s*[sS秒]?\\s*跳过.*$"),                 // 3 跳过 / 3s跳过
-        Regex("^跳过\\s*[·.、]?\\s*\\d+\\s*[sS秒]?.*$"),      // 跳过·3
-        Regex("^点击\\s*跳过.*$"),
-        Regex("^跳過$"),
-        Regex("^跳過廣告$"),
-        Regex("^跳過\\s*\\d+\\s*[sS秒]?$"),
-        Regex("^\\d+\\s*[sS秒]\\s*後?\\s*跳過.*$")
-    )
-
-    private val STRONG_EN = listOf(
-        Regex("^skip$", RegexOption.IGNORE_CASE),
-        Regex("^skip\\s*ads?$", RegexOption.IGNORE_CASE),
-        Regex("^skip\\s*\\d+\\s*s?$", RegexOption.IGNORE_CASE),
-        Regex("^skip\\s*ads?\\s*\\d+\\s*s?$", RegexOption.IGNORE_CASE),
-        Regex("^skip\\s*advert(isement)?$", RegexOption.IGNORE_CASE),
-        Regex("^\\d+\\s*s\\s*skip$", RegexOption.IGNORE_CASE),
-        Regex("^skip\\s*in\\s*\\d+\\s*s?$", RegexOption.IGNORE_CASE)
-    )
-
-    /** 弱证据：裸倒计时、纯关闭符号。 */
-    private val RE_COUNTDOWN = Regex("^\\d{1,2}\\s*[sS秒]?$")
-    private val RE_COUNTDOWN_UNIT = Regex("^\\d{1,2}\\s*[sS秒]$")
-
-    // ------------------------------------------------------------------ 常量表
-
-    private val NEGATIVE_WORDS = arrayOf(
-        "设置", "登录", "注册", "权限", "隐私", "同意", "用户协议", "下载", "安装",
-        "打开", "了解", "详情", "立即", "领取", "我知道了", "允许", "取消", "以后再说",
-        "立即开通", "购买", "支付", "分享", "收藏", "客服",
-        "login", "sign in", "sign up", "privacy", "download", "install", "allow", "deny"
-    )
-
-    /** 「整屏广告壳」的 id 特征：广告浮层就挂在这种容器里。 */
-    private val SHELL_IDS = arrayOf(
-        "ad_container", "adcontainer", "ad_splash", "splash_container",
-        "advertise", "ad_root", "splashad", "welcome_ad"
-    )
-
-    /** 弱证据的佐证 id。 */
-    private val WEAK_ID_HINTS = arrayOf(
-        "skip", "countdown", "count_down", "timer", "splash", "close_ad", "ad_close",
-        "iv_close", "btn_close", "img_close", "close_btn", "ad_close_view"
-    )
-
-    /**
-     * 「自证」id：这些命名本身就说明它是开屏广告的跳过/关闭控件，命中即算语义证据。
-     *
-     * 词表来自对真机 APK 资源表的挖掘（aapt2 dump resources），带 SDK 前缀的才放进来：
-     *   Kuaishou  ksad_skip_view_skip / ksad_skip_icon
-     *   Baidu     tobil_splash_skip_ll / sdm_myoffer_splash_skip
-     *   Tencent   ms_skipView / nad_skip_view
-     *   其他      ptgSkipLayout / welcome_advertise_close / skip_time / view_skip_button
-     */
-    private val CERTAIN_ID_HINTS = arrayOf(
-        "ksad_skip", "tobil_splash_skip", "sdm_myoffer_splash_skip", "nad_skip", "ms_skip",
-        "ptgskip", "splash_skip", "ad_skip", "skip_ad", "ad_skip_view", "tt_splash_skip",
-        "view_skip_button", "welcome_advertise_close", "skip_time", "btskip", "msplashbtjump"
-    )
-
-    /**
-     * 广告 SDK 的 viewId 前缀（v1.21.4）。
-     *
-     * 补齐最常见的那几家。之所以按「前缀 + 语义」两条一起判、而不是硬编码一长串 id：
-     * 各 SDK 每个版本都会改具体命名（`tt_splash_skip_loop` / `tt_splash_ad_skip_btn` …），
-     * 但**前缀是稳定的**；而「skip / close / jump」这些语义词也是稳定的。
-     * 两个条件同时满足，误判率极低，又不用跟着 SDK 升级改表。
-     *
-     * 前缀来源：各家 SDK 的资源命名习惯（穿山甲 tt_/csj_、优量汇 gdt_、
-     * 快手 ksad_、百度 tobil_/sdm_、小米 miad_/mimo_、Mintegral、AppLovin 等）。
-     */
-    private val SDK_ID_PREFIXES = arrayOf(
-        "tt_", "csj_", "pangle_",            // 穿山甲 / Pangle
-        "gdt_",                              // 优量汇（腾讯）
-        "ksad_", "ks_",                      // 快手
-        "tobil_", "sdm_", "bd_",             // 百度
-        "miad_", "mimo_", "mi_",             // 小米 / 米盟
-        "nad_", "ms_", "ptg_", "btskip",     // 其他常见厂牌
-        "mintegral_", "mtg_",                // Mintegral
-        "applovin_", "al_",                  // AppLovin
-        "ironsource_", "is_",                // ironSource
-        "unityads_", "unity_",               // Unity Ads
-        "vungle_", "bytedance_", "sigmob_", "kwad_"
-    )
-
-    /** 和 SDK 前缀搭配使用的语义词：id 里同时出现才算「自证」。 */
-    private val SDK_SKIP_TOKENS = arrayOf(
-        "skip", "close", "jump", "pass", "cancel"
-    )
-
-    /** 前缀 + 语义双重命中 → 这个 id 本身就说明它是跳过/关闭控件。 */
-    private fun sdkSkipId(id: String): Boolean {
-        if (id.isEmpty()) return false
-        if (SDK_ID_PREFIXES.none { id.startsWith(it) }) return false
-        return SDK_SKIP_TOKENS.any { id.contains(it) }
-    }
-
-    /**
-     * 通用跳过 id：`tv_skip` / `btn_skip` / `jump` 这种每家都可能起名的，
-     * 只算「佐证」，仍然要有整页广告判定撑腰——不然银行类应用的引导页
-     * 右上角一个 tv_skip 也会被当成广告跳过键（真机踩到过）。
-     */
-    private val GENERIC_ID_HINTS = arrayOf(
-        "skip", "jump"
-    )
+    /** 自定义规则的调试日志节流时间戳（R4 拆分时留在服务对象里，不属于「读节点」也不属于「词表」）。 */
+    @Volatile private var custDbgAt = 0L
 
     // ------------------------------------------------------------------ 对外入口
 
@@ -363,191 +228,8 @@ object Detector {
 
     // ------------------------------------------------------------------ 上下文
 
-    private class Ctx(
-        val w: Int,
-        val h: Int,
-        val budgetMs: Long,
-        val looseGeometry: Boolean
-    ) {
-        /** 状态栏（含挖孔）与导航栏高度：角落判定只在应用内容区里算。 */
-        var topInset = 0
-        var bottomInset = 0
 
-        val strong = ArrayList<Candidate>(4)
-        val hints = ArrayList<Candidate>(4)
-        val weak = ArrayList<Candidate>(4)
-
-        var visited = 0
-        val startAt = SystemClock.uptimeMillis()
-        var timedOut = false
-
-        // 页面级特征
-        var hasAdLabel = false
-        var hasSkipWord = false
-        var hasCountdownText = false
-        var interactiveCount = 0
-        var maxImageArea = 0L
-        var textNodeCount = 0
-
-        var rootPkg: String? = null
-        var targetPkg: String? = null
-
-        // 按应用记忆：本应用上次成功跳过的控件的 viewId / 文案
-        var learnedId: String? = null
-        var learnedLabel: String? = null
-        var offscreen = 0
-        /** 见到过「像开屏广告容器」的 id，最终是否算数由整页稀疏度决定。 */
-        var adContainerRaw = false
-        /** 这个整屏广告壳里**有内容**（子节点）→ 广告正在显示（v1.20.3）。 */
-        var adShellHasContent = false
-        /** 见过整屏广告壳、但壳里是空的（v1.21.1）：「先空后有内容」才证明广告在加载。 */
-        var adShellWasEmpty = false
-        var adContainer = false
-        /** 同一段子树被 ROM 重复挂载时折叠掉的节点数（HyperOS 实测会把整层挂 5~8 遍）。 */
-        var duplicated = 0
-        /**
-         * 提前收工了（找到强命中就不再往下走）。
-         * 一旦为 true，整页统计（可交互数、文字数）就不可信，不能拿来做
-         * 「这是不是应用主界面」「这是不是空壳页」的判断。
-         */
-        var truncated = false
-        /** 已遍历过的「节点指纹」：class + id + bounds 完全相同就是同一段子树。 */
-        val seen = HashMap<String, Int>(256)
-
-        fun fromTargetWindow(): Boolean =
-            targetPkg == null || rootPkg == null || rootPkg == targetPkg
-
-        /**
-         * 空白页判定：可交互 ≤1、文字 ≤2，且根节点几乎铺满屏幕。
-         *
-         * 知乎的启动页就是 `launch_layout`（可点，整页）+ 一个空 show_layout，
-         * 广告画在里面但没有节点，所以这里允许 1 个可点（就是广告本身那块）。
-         */
-        fun blankPage(root: AccessibilityNodeInfo): Boolean {
-            if (interactiveCount > 1) return false
-            if (textNodeCount > 2) return false
-            val r = Rect()
-            runCatching { root.getBoundsInScreen(r) }.getOrNull()
-            if (r.width() <= 0 || r.height() <= 0) return false
-            val fillW = r.width().toFloat() / w
-            val fillH = r.height().toFloat() / h
-            return fillW > 0.9f && fillH > 0.75f
-        }
-
-        fun withinBudget(): Boolean {
-            if (SystemClock.uptimeMillis() - startAt > budgetMs) {
-                timedOut = true
-                return false
-            }
-            return true
-        }
-
-        /** 整页判定：这到底是不是一个广告页？ */
-        fun likelyAdPage(): Boolean {
-            if (hasAdLabel) return true
-            if (hasSkipWord) return true
-            val screenArea = w.toLong() * h
-            if (maxImageArea > screenArea * 0.45 && interactiveCount <= 8) return true
-            if (interactiveCount <= 3 && textNodeCount <= 8 && maxImageArea > screenArea * 0.25) return true
-            // v1.10.0：纯图片广告经常读不到大图（自绘 / 贴图），但角落会留一个倒计时数字。
-            // 「页面极简 + 角落有倒计时 + 仍有大图元素」才当广告页；少了大图这一条，
-            // 普通应用的角落数字就会被误判成广告倒计时（自测页 bare 用例就是这样）。
-            if (hasCountdownText && maxImageArea > screenArea * 0.25 &&
-                textNodeCount <= 10 && interactiveCount <= 10
-            ) {
-                return true
-            }
-            return false
-        }
-
-        fun adSignals(): String {
-            val s = ArrayList<String>(4)
-            if (hasAdLabel) s.add("有广告字样")
-            if (hasSkipWord) s.add("有跳过字样")
-            if (hasCountdownText) s.add("有倒计时")
-            if (maxImageArea > w.toLong() * h * 0.45) s.add("全屏大图")
-            s.add("可交互${interactiveCount}")
-            return s.joinToString("+")
-        }
-    }
-
-    // ------------------------------------------------------------------ 遍历
-
-    private fun walk(node: AccessibilityNodeInfo?, depth: Int, ctx: Ctx) {
-        if (node == null) return
-        if (depth > MAX_DEPTH) return
-        if (ctx.visited >= MAX_NODES) return
-        // 已经拿到文本级强命中，而且页面上确实有整屏广告壳 → 不用再走完
-        // （浮层广告那种树动辄上千个节点，走完纯属浪费预算）。
-        // 没有广告壳时必须走完：可交互数要用来判断「这是不是应用主界面」，
-        // 提前停会让统计变小，闸门就失效了。
-        if (ctx.strong.isNotEmpty() && ctx.adContainerRaw) {
-            ctx.truncated = true
-            return
-        }
-        if (!ctx.withinBudget()) return
-
-        val count = try {
-            node.childCount
-        } catch (t: Throwable) {
-            0
-        }
-
-        // v1.19.0：折叠重复子树。
-        // HyperOS / Android 17 把百度网盘首页那一层 FrameLayout 链重复挂载了 5~8 遍
-        // （同一 class、同一 id、同一 bounds 层层套娃），一次扫描能撞到上万节点，
-        // 预算直接耗尽，广告壳里的「跳过 5」永远等不到被读到。
-        // 只对「有子节点」的容器做指纹，叶子节点不值这一次跨进程取 bounds。
-        //
-        // v1.20.1：**只折叠有 id 的容器**。真机踩到：一个没有 id 的全屏 FrameLayout
-        // 和 DecorView 里同样没有 id、bounds 也一样的包装层撞了指纹，整棵子树被折掉，
-        // 于是「一层套一层的广告壳」在树里彻底消失（靶子页就是这样被封的）。
-        if (count > 0) {
-            val sig = nodeSig(node)
-            if (sig != null) {
-                val seen = ctx.seen[sig] ?: 0
-                if (seen >= 1) {
-                    ctx.duplicated++
-                    ctx.visited++
-                    return
-                }
-                ctx.seen[sig] = seen + 1
-            }
-        }
-
-        ctx.visited++
-        inspect(node, ctx)
-
-        for (i in 0 until count) {
-            val child = try {
-                node.getChild(i)
-            } catch (t: Throwable) {
-                null
-            }
-            if (child != null) {
-                walk(child, depth + 1, ctx)
-                if (ctx.timedOut || ctx.visited >= MAX_NODES) return
-            }
-        }
-    }
-
-    /** 节点指纹：class + viewId + bounds。相同 = 同一段被重复挂载的子树。 */
-    private fun nodeSig(node: AccessibilityNodeInfo): String? = runCatching {
-        // 没有 id 的节点不参与折叠：匿名全屏容器太多（DecorView 的包装层、各家的
-        // 根 FrameLayout），它们 class 与 bounds 天然相同，折掉会连子树一起消失。
-        val vid = node.viewIdResourceName ?: return@runCatching null
-        if (vid.isEmpty()) return@runCatching null
-        val r = Rect()
-        node.getBoundsInScreen(r)
-        buildString(96) {
-            append(node.className ?: "")
-            append('|').append(vid)
-            append('|').append(r.left).append(',').append(r.top)
-            append(',').append(r.right).append(',').append(r.bottom)
-        }
-    }.getOrNull()
-
-    private fun inspect(node: AccessibilityNodeInfo, ctx: Ctx) {
+    internal fun inspect(node: AccessibilityNodeInfo, ctx: Ctx) {
         try {
             inspectUnsafe(node, ctx)
         } catch (t: Throwable) {
@@ -610,8 +292,15 @@ object Detector {
 
         if (area > screenArea * 0.40) return          // 整屏容器
 
+        // 升级/更新弹窗的关闭键：id 里带 upgrade / update / version 的一律不认。
+        // 开屏广告从不这么命名（起点 `upgrade_dialog_close_btn` 就是这一类）。
+        if (id.contains("upgrade") || id.contains("update") || id.contains("version")) return
+
         // ---------- 页面特征 ----------
         if (text.isNotEmpty()) ctx.textNodeCount++
+        if (text.isNotEmpty() && ctx.pageText.length < 512) {
+            ctx.pageText.append(text).append('\u0001')
+        }
         if (cls.contains("ImageView") || cls.contains("VideoView") || cls.contains("SurfaceView")) {
             if (area > ctx.maxImageArea) ctx.maxImageArea = area
         }
@@ -658,7 +347,22 @@ object Detector {
             else -> id
         }
         val lower = label.lowercase(Locale.ROOT)
-        if (NEGATIVE_WORDS.any { lower.contains(it) }) return
+        // 广告壳里的「取消 / 我知道了 / 以后再说 / 关闭 / 忽略」就是「关掉这屏广告」的按钮。
+        // 这些词本来在 NEGATIVE_WORDS 里（普通弹窗里点它们确实危险），所以放行条件
+        // 比普通候选严得多：必须**精确等于**软关闭词，且祖先链里真的挂着整屏广告壳。
+        // 真机上绝大多数开屏广告的跳过键就是这么写的，不收会漏一大片。
+        val softInShell = label.trim().takeIf { it.isNotEmpty() }?.let { t ->
+            (com.littlesauce.skipad.rule.RuleTables.SOFT_CLOSE_WORDS.any { it == t } ||
+                    com.littlesauce.skipad.rule.RuleTables.ACTION_WORDS.any { it == t }) &&
+                    insideAdShell(node, ctx)
+        } ?: false
+        // 强跳过文本要先算出来：它要越过下面的 NEGATIVE_WORDS 拦截
+        // （「立即跳过」里有「立即」，而「立即」在 NEGATIVE_WORDS 里）。
+        // v1.24.9：但「跳过介绍」「跳过引导」这类新手引导按钮不算 —— 它同样以
+        // 「跳过」开头、同样会判成 STRONG，真机上把自家引导页整条按钮点掉过。
+        val strongText = text.isNotEmpty() && isStrongText(text) && !isTutorialSkip(text)
+        if (isTutorialSkip(text)) return
+        if (!softInShell && !strongText && NEGATIVE_WORDS.any { lower.contains(it) }) return
 
         // ---------- 按应用记忆：直接给 STRONG ----------
         // 同一个应用上次成功跳过的那个控件，这次还是它——不需要等广告页判定。
@@ -681,7 +385,7 @@ object Detector {
         // ---------- 分级 ----------
 
         // Tier STRONG：文本精确命中，不看位置
-        if (text.isNotEmpty() && isStrongText(text)) {
+        if (strongText) {
             // 见到的就是「跳过」，页面级信号在这里补上：walk 命中即停，后面的节点不会再置位
             ctx.hasSkipWord = true
             var s = 100
@@ -716,6 +420,14 @@ object Detector {
                 if (hintReason.isEmpty()) hintReason = "描述含倒计时"
             }
         }
+        if (softInShell) {
+            // 整屏广告壳里的「取消 / 我知道了」：证据等级等同于「描述含跳过」。
+            // 之所以不给满分：这类词在非广告场景下确实是危险按钮，留一手。
+            hintScore += 40
+            semanticEvidence = true
+            idEvidence = true
+            if (hintReason.isEmpty()) hintReason = "广告壳内软关闭词『$label』"
+        }
         if (id.isNotEmpty() && CERTAIN_ID_HINTS.any { id.contains(it) }) {
             hintScore += 46
             semanticEvidence = true
@@ -733,10 +445,101 @@ object Detector {
             idEvidence = true
             if (hintReason.isEmpty()) hintReason = "id 含 ${GENERIC_ID_HINTS.first { id.contains(it) }}"
         }
-        if (text.isNotEmpty() && text.contains("跳过") && text.length <= 10) {
+        if (text.isNotEmpty() && isGenericSkipText(text) && !hasDangerWord(text)) {
+            // 泛跳过（跳过引导 / 跳过教程 / 跳过登录）：文本本身不足以证明这是广告，
+            // 所以 semanticEvidence 故意不置位 —— 必须整页被判成广告页才允许点。
+            hintScore += 46
+            idEvidence = true
+            if (hintReason.isEmpty()) hintReason = "泛跳过词『$label』"
+        } else if (text.isNotEmpty() && text.contains("跳过") && text.length <= 10) {
             hintScore += 30
             semanticEvidence = true
             if (hintReason.isEmpty()) hintReason = "文本含跳过"
+        } else if (text.isNotEmpty() && text.length <= 12 && !lowerText.contains("skip")) {
+            // 词元包含匹配（关闭 / 取消 / 忽略 / dismiss / no thanks …）。
+            // 单个词元太泛，所以只算 id 级证据：必须广告页 + 已经有位置或体量的加成。
+            // 「暂不安装」「取消升级」这类也会撞上词元，所以命中后再过一道硬黑名单。
+            val tok = RuleTables.SKIP_TOKENS.firstOrNull { text.contains(it) }
+            if (tok != null && !hasDangerWord(text)) {
+                hintScore += 46
+                idEvidence = true
+                if (hintReason.isEmpty()) hintReason = "文本含词元『$tok』"
+            }
+        }
+
+        // 该应用自己的跳过键（AppTraits，数据来自 GKD 语料里维护者对着真机快照写的选择器）。
+        // 这是唯一一条**不要求整页被判成广告页**的路径 —— 专治开屏广告页上没有「广告」
+        // 两个字的应用。代价是要多交三样东西：位置在四角、体量小、整页不是升级/会员/授权
+        // 那类弹窗（nonAdFlow）。
+        //
+        // v1.22.3 起**只认文案、不再认 id**，理由是实测：
+        // 拿 8 个有真实帧的应用去核，AppTraits 记的 id 在它们真实页面里出现 0/4 次；
+        // 三个真开屏帧摊开看 —— UC 与迅雷的「跳过」按钮**根本没有 resource-id**，
+        // 网易云真实的 id 是 skipBtn，而 traits 里记的是 skipbannerad（GKD 写的是别的广告位）。
+        // 原因不难理解：GKD 的匹配器支持后缀、vid、相对节点，一句 id="x" 在它那儿能命中，
+        // 搬到我们「资源名必须精确等于」的判定里就基本落空。
+        // 文案不一样：GKD 写的 text="关闭此广告" 就是字符串精确匹配，语义天然对齐。
+        val traitPkg = ctx.targetPkg ?: ctx.rootPkg
+        if (traitPkg != null && smallControl && inCorner && !ctx.nonAdFlow()) {
+            if (AppTraits.textTrusted(traitPkg, text)) {
+                hintScore += 52
+                semanticEvidence = true
+                idEvidence = true
+                hintReason = "该应用已知跳过文案『$label』"
+            } else if (AppTraits.idTrusted(traitPkg, id)) {
+                // id 单独不足以定案：给 34 分，配上四角 + 小控件 + 可点（各 8~10 分）
+                // 也只是刚够 55 的门槛，还必须整页不像升级/会员弹窗。留这条是为了
+                // 「同一个按钮再次出现」时不至于完全失手，不是当成强证据。
+                hintScore += 34
+                idEvidence = true
+                hintReason = "该应用已知跳过键 $id（弱证据）"
+            }
+        }
+
+        // 用户自己在「自定义规则」里加的（v1.21.18）。
+        // 与 AppTraits 同一档权重、同一道位置闸 —— 用户加规则是为了让认识的按钮被点到，
+        // 不是为了放开边界，所以在屏幕正中间出现的同名词不会因此变成可点目标。
+        //
+        // v1.24.13 R10：nonAdFlow 页不再一刀切。
+        // 用户写下的是**精确文案**（整句相等、忽略大小写），这种证据比「关闭 / 取消」那类
+        // 词元强得多：他明确指认了「这个应用里这个按钮就是跳过」。所以允许单条放行，
+        // 条件是「精确文案规则 + 节点本身可点」两条同时成立。id 规则在 nonAdFlow 页仍然不算数 ——
+        // 升级弹窗的 img_close 和开屏广告的 close_btn 在 id 上完全撞车，放开就是灾难。
+        if (traitPkg != null && smallControl && inCorner) {
+            val hit = CustomRules.hit(traitPkg, text, id)
+            val exactText = hit != null && hit.kind == CustomRules.KIND_TEXT && node.isClickable
+            if (hit != null && (!ctx.nonAdFlow() || exactText)) {
+                hintScore += 54
+                semanticEvidence = true
+                idEvidence = true
+                hintReason = if (ctx.nonAdFlow()) {
+                    "自定义规则精确文案命中（窗口在说升级/安装，按用户规则单条放行『${hit.value}』）"
+                } else {
+                    "自定义规则命中（${hit.kindText} ${hit.value}）"
+                }
+            }
+        } else if (BuildConfig.LICENSE_TWEAK) {
+            // 临时诊断：只回答一个问题 —— 这道闸到底是什么原因没放行。
+            val n = System.currentTimeMillis()
+            if (n - custDbgAt > 1500L) {
+                custDbgAt = n
+                DebugLog.add("CUSTOM3", "闸门未过 traitPkg=$traitPkg small=$smallControl corner=$inCorner " +
+                        "nonAd=${ctx.nonAdFlow()} text=$text")
+            }
+        }
+
+        // 在线同步来的规则（只有 online 版有数据；离线版 BuildConfig.ONLINE = false，
+        // 这段直接是死代码，R8 会按常量折叠掉）。
+        // 权重 50：比应用专属特征（52）和自定义规则（54）都低 —— 订阅里的词条没经过
+        // 本项目的负样本测试，不该跟人工验证过的数据同权。
+        if (BuildConfig.ONLINE && traitPkg != null && smallControl && inCorner && !ctx.nonAdFlow()) {
+            val hit = OnlineRules.hit(text, id)
+            if (hit != null) {
+                hintScore += 50
+                semanticEvidence = true
+                idEvidence = true
+                hintReason = "在线规则命中（$hit）"
+            }
         }
 
         if (hintScore > 0) {
@@ -748,6 +551,8 @@ object Detector {
                 // 光看 viewId 猜出来的，必须整页是广告页才可信；
                 // 有文本/描述证据的才允许脱离页面判定。
                 val needsAdPage = !semanticEvidence && idEvidence
+                // 再叠一层：整页在说「升级/会员/过期」时，纯 id 证据不算数
+                if (needsAdPage && ctx.nonAdFlow()) return
                 ctx.hints.add(
                     Candidate(
                         node, Tier.HINT, s, Rect(r), label, id, hintReason, needsAdPage,
@@ -770,12 +575,20 @@ object Detector {
         if (isCountdown && !smallControl) return
 
         // 条件②：必须有额外佐证
-        val idHit = id.isNotEmpty() && WEAK_ID_HINTS.any { id.contains(it) }
+        // CLOSE_IDS 是 300 多条通用关闭 id（iv_close / btn_close / ad_close …），
+        // 用 endsWith 而不是 contains —— 这些片段已经是完整资源名，
+        // contains 会把 div_close_hint 这种也放进来。
+        val idHit = id.isNotEmpty() && (
+                WEAK_ID_HINTS.any { id.contains(it) } ||
+                        com.littlesauce.skipad.rule.RuleTables.CLOSE_IDS.any { id.endsWith(it) }
+                )
         val descHit = lowerDesc.contains("跳过") || lowerDesc.contains("skip") ||
                 lowerDesc.contains("秒") || lowerDesc.contains("广告") ||
                 lowerDesc.contains("countdown") || lowerDesc.contains("timer")
         val hasUnit = RE_COUNTDOWN_UNIT.matches(text)
         if (!idHit && !descHit && !hasUnit) return
+        // 只有 id 佐证、且整页在说「升级/会员/过期」→ 这不是广告关闭键
+        if (idHit && !descHit && !hasUnit && ctx.nonAdFlow()) return
 
         var ws = 40
         if (idHit) ws += 22
@@ -826,6 +639,12 @@ object Detector {
     // ------------------------------------------------------------------ 决策
 
     private fun decide(ctx: Ctx, adPage: Boolean, minScore: Int): Candidate? {
+        // 0) 文字太密的页面不是开屏广告。
+        //    实测（云闪付首页一屏 24 条文案）：「小控件 + 四角 + close id」这套几何条件
+        //    在真实主界面上照样成立，只靠 id 的候选会在用户刷首页时把推荐卡片的关闭键点掉。
+        //    开屏广告页的文字极少（网易云 4 条、迅雷 5 条），所以拿文字密度当最后一道裁决。
+        val crowded = ctx.textNodeCount > CROWDED_TEXT_NODES
+
         // 1) 文本精确命中：最高优先级，连阈值都不需要
         ctx.strong.sortByDescending { it.score }
         if (ctx.strong.isNotEmpty()) return ctx.strong[0]
@@ -833,8 +652,10 @@ object Detector {
         // 2) 描述 / id 级证据
         ctx.hints.sortByDescending { it.score }
         val hintPass = minOf(minScore, HINT_PASS)
-        ctx.hints.firstOrNull { it.score >= hintPass && (!it.needsAdPage || adPage) }
-            ?.let { return it }
+        ctx.hints.firstOrNull {
+            it.score >= hintPass && (!it.needsAdPage || adPage) &&
+                !(crowded && it.needsAdPage && !it.inAdShell)
+        }?.let { return it }
 
         // 3) 弱证据：页面必须被判定为广告页，否则一律不点
         if (!adPage) return null
@@ -844,12 +665,6 @@ object Detector {
 
     // ------------------------------------------------------------------ 文本判定
 
-    /** 节点几乎整块落在屏幕外：只可能是动画中间态或坐标系错位，不能点。 */
-    private fun isOffscreen(r: Rect, w: Int, h: Int): Boolean {
-        val mx = w * 0.02f
-        val my = h * 0.02f
-        return r.right > w + mx || r.bottom > h + my || r.left < -mx || r.top < -my
-    }
 
     /**
      * 是否命中该应用的历史规则。
@@ -881,7 +696,16 @@ object Detector {
         if (t.isEmpty() || t.length > 18) return false
         if (STRONG_CN.any { it.matches(t) }) return true
         if (STRONG_EN.any { it.matches(t) }) return true
+        // 编译进来的跳过族词表（GKD 规则库 + 人工词库，编译期已剔除支付/领取/升级类）
+        if (STRONG_LOWER.contains(t.lowercase(Locale.ROOT))) return true
         return false
+    }
+
+    /** 泛跳过词：跳过引导 / 跳过教程 / 跳过登录 …，只在广告页内才算数。 */
+    private fun isGenericSkipText(s: String): Boolean {
+        val t = s.trim()
+        if (t.isEmpty() || t.length > 12) return false
+        return com.littlesauce.skipad.rule.RuleTables.SKIP_GENERIC.any { it.equals(t, ignoreCase = true) }
     }
 }
 

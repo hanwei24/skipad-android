@@ -24,10 +24,6 @@ object Prefs {
     private const val K_SMART_BLIND = "smart_blind"
     private const val K_LEARN_SCHEMA = "learn_schema"
     private const val K_CAPTURE = "capture_log"
-    private const val K_GLASS = "glass_ui"
-    private const val K_GLASS_MOTION = "glass_motion"
-    private const val K_BG_URI = "bg_image_uri"
-    private const val K_BG_DIM = "bg_dim"
     private const val K_FLAVOR_MIGRATED = "flavor_migrated_1_18"
     private const val K_DEVICE = "device_profile"
     private const val K_THEME = "theme_mode"
@@ -114,9 +110,16 @@ object Prefs {
     fun diag(c: Context): Boolean = sp(c).getBoolean(K_DIAG, isDevFlavor)
     fun setDiag(c: Context, v: Boolean) = sp(c).edit().putBoolean(K_DIAG, v).apply()
 
-    /** 正式包默认关、调试包默认开：普通用户不该产生任何日志文件。 */
+    /**
+     * 正式包默认关、调试包默认开：普通用户不该产生任何日志文件。
+     *
+     * 用 contains 而不是 startsWith：变体现出八个之后，
+     * `dev` / `devOnline` 以 dev 开头，但 `sellDev` / `sellDevOnline` 是以 sell 开头的，
+     * 用 startsWith 会漏掉售卖版的调试包 —— 表现为「售卖调试版默认不记日志」。
+     * （这一条先后踩过两次：先是 `== "dev"` 漏了 devOnline，再是 startsWith 漏了 sellDev。）
+     */
     private val isDevFlavor: Boolean
-        get() = BuildConfig.FLAVOR == "dev"
+        get() = BuildConfig.FLAVOR.contains("dev", ignoreCase = true)
 
     /**
      * 一次性迁移：把旧版本可能残留的「持续记录 / 现场录制」清成关闭。
@@ -128,8 +131,14 @@ object Prefs {
     fun migrateForFlavor(c: Context) {
         val p = sp(c)
         if (p.getBoolean(K_FLAVOR_MIGRATED, false)) return
-        // 老版本升级上来时，可能残留调试时打开的开关，清一次
-        p.edit().putBoolean(K_CAPTURE, false).putBoolean(K_DIAG, false).apply()
+        // 老版本升级上来时，可能残留调试时打开的开关，清一次。
+        // 但**调试包要写回 true**：v1.22.2 起调试版默认开日志，
+        // 如果这里无条件写 false，就把默认值盖掉了 —— 实测 dev 包首页那个
+        // 「持续记录日志」开关是关着的，就是这个 bug。
+        p.edit()
+            .putBoolean(K_CAPTURE, isDevFlavor)
+            .putBoolean(K_DIAG, isDevFlavor)
+            .apply()
         p.edit().putBoolean(K_FLAVOR_MIGRATED, true).apply()
     }
 
@@ -164,7 +173,6 @@ object Prefs {
 
     /** 失败时是否弹「这次好像没跳过去」的轻提示。默认开，一天最多 3 次。 */
     fun feedbackHint(c: Context): Boolean = sp(c).getBoolean("feedback_hint", true)
-    fun setFeedbackHint(c: Context, v: Boolean) = sp(c).edit().putBoolean("feedback_hint", v).apply()
 
     fun lastHintAt(c: Context): Long = sp(c).getLong("hint_last_at", 0L)
 
@@ -200,12 +208,25 @@ object Prefs {
         sp(c).edit().putStringSet(K_DISABLED, set).apply()
     }
 
-    /** 恢复默认保护名单（把内置的奖励型应用重新加回黑名单）。 */
-    fun restoreDefaultProtection(c: Context) {
-        val set = disabledPkgs(c).toMutableSet()
-        set.addAll(DEFAULT_PROTECTED)
-        sp(c).edit().putStringSet(K_DISABLED, set).apply()
-    }
+    // ------------------------------------------------------------------ 自更新（联网版）
+
+    /** 用户点过「忽略此版本」的 versionCode，0 表示没忽略过。 */
+    fun updateIgnoredCode(c: Context): Int = sp(c).getInt("update_ignored_code", 0)
+
+    fun setUpdateIgnoredCode(c: Context, code: Int) =
+        sp(c).edit().putInt("update_ignored_code", code).apply()
+
+    /** 「仅在 WiFi 下下载」：默认开，流量下载 3MB 的包不打招呼不合适。 */
+    fun updateWifiOnly(c: Context): Boolean = sp(c).getBoolean("update_wifi_only", true)
+
+    fun setUpdateWifiOnly(c: Context, v: Boolean) =
+        sp(c).edit().putBoolean("update_wifi_only", v).apply()
+
+    /** 上次成功查到新版本的时间（毫秒），0 表示没查过。 */
+    fun updateLastCheckAt(c: Context): Long = sp(c).getLong("update_last_check", 0L)
+
+    fun setUpdateLastCheckAt(c: Context, at: Long) =
+        sp(c).edit().putLong("update_last_check", at).apply()
 }
 
 

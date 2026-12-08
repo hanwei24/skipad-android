@@ -1,0 +1,33 @@
+{
+  "name": "xunlei-5s",
+  "pkg": "com.xunlei.downloadprovider",
+  "screen": [1440, 3200],
+  "hasSkip": true,
+  "nodes": [
+    {"d":3,"c":"LinearLayout","r":[0,0,1440,3200],"i":"action_bar_root"},
+    {"d":4,"c":"FrameLayout","r":[0,0,1440,3200],"i":"content"},
+    {"d":5,"c":"ViewGroup","r":[0,0,1440,3200],"i":"root_view"},
+    {"d":6,"c":"FrameLayout","r":[0,0,1440,2850],"i":"splash_ad_container"},
+    {"d":6,"c":"FrameLayout","r":[0,0,1440,2850],"i":"hermes2_ad_container"},
+    {"d":9,"c":"FrameLayout","r":[0,0,1440,2850],"i":"native_container"},
+    {"d":11,"c":"FrameLayout","r":[0,0,1440,2850],"i":"splashRootLayer"},
+    {"d":12,"c":"FrameLayout","r":[0,0,1440,2850],"i":"infoLayer"},
+    {"d":12,"c":"FrameLayout","r":[0,0,1440,2850],"i":"ctaHotspotLayer"},
+    {"d":12,"c":"FrameLayout","r":[0,0,1440,2850],"k":true,"i":"gestureOverlayLayer"},
+    {"d":12,"c":"FrameLayout","r":[0,0,1440,2850],"i":"mediaLayer"},
+    {"d":12,"c":"ImageView","r":[42,199,154,311],"k":true},
+    {"d":12,"c":"FrameLayout","r":[0,0,1440,2850],"i":"skipButtonLayer"},
+    {"d":12,"c":"TextView","r":[1139,196,1398,315],"k":true,"t":"跳过 5"},
+    {"d":12,"c":"FrameLayout","r":[0,0,1440,2850],"i":"interactionLayer"},
+    {"d":12,"c":"TextView","r":[608,2570,832,2644],"t":"摇动手机"},
+    {"d":12,"c":"TextView","r":[510,2654,930,2710],"t":"跳转第三方应用或详情"},
+    {"d":12,"c":"FrameLayout","r":[0,2640,1440,2850],"i":"extraInfoLayer"},
+    {"d":12,"c":"LinearLayout","r":[1248,2755,1398,2808],"k":true},
+    {"d":12,"c":"TextView","r":[1314,2758,1384,2805],"t":"广告"},
+    {"d":6,"c":"TextView","r":[63,133,63,189],"v":false,"i":"init_time"},
+    {"d":6,"c":"LinearLayout","r":[536,123,904,207],"k":true,"i":"splash_member_ad_hide_view"},
+    {"d":7,"c":"TextView","r":[631,137,879,193],"t":"会员去广告 >"},
+    {"d":7,"c":"ImageView","r":[0,2850,1440,3200],"i":"bg_splash_bottom"},
+    {"d":7,"c":"ImageView","r":[564,2973,876,3078],"i":"iv_splash_bottom_logo","s":"图片描述"}
+  ]
+}

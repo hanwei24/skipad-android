@@ -1,8 +1,10 @@
 package com.littlesauce.skipad
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -21,6 +23,22 @@ import androidx.appcompat.app.AppCompatActivity
  * 普通界面里任何一个角落控件被点中，都会记为「误点」。
  */
 class AdTestActivity : AppCompatActivity() {
+
+    /**
+     * v1.24.3：压测连跑时会复用同一个实例。
+     *
+     * 上一项的靶子还没自关（`selfclose` 在预算 +300ms 才触发），下一项又拉同一个
+     * Activity，系统把新 intent 投给栈顶旧实例、页面停在上一项的内容上，识别侧看到
+     * 的是一屏对不上的界面 —— 压测里表现为「浮层 + 读不到跳过键」偶发假失败
+     * （实测内容延迟到 8 秒才重建，早超出 5.4 秒的判定预算）。
+     *
+     * 收到新 intent 就整页重建，让每个靶子都从干净的页面开始。
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -359,10 +377,16 @@ class AdTestActivity : AppCompatActivity() {
         // 尺寸必须对齐真机实测：Xiaomi 14 Pro 上是 [1139,196] → [1398,315]（259×119px）。
         // 早期版本按 dp 算，算成了 910×420px，比真机大三倍多，锚点 1296 差 3px 打空。
         val dm = resources.displayMetrics
-        val skLeft = (dm.widthPixels * 0.791f).toInt()
-        val skTop = (dm.heightPixels * 0.0613f).toInt()
-        val skRight = (dm.widthPixels * 0.971f).toInt()
-        val skBottom = (dm.heightPixels * 0.0984f).toInt()
+        // v1.24.0：`--ez jitter true` 让跳过键每次启动都换个位置，
+        // 模拟「同一个应用换素材、跳过键位置会变」。固定锚点会打空，视觉定位应该照样命中。
+        val jitter = intent.getBooleanExtra("jitter", false)
+        val jy = if (jitter) dp((System.currentTimeMillis() % 70L).toInt()) else 0
+        val jx = if (jitter) dp(((System.currentTimeMillis() / 7) % 30L).toInt()) else 0
+        val skLeft = (dm.widthPixels * 0.791f).toInt() - jx
+        val skTop = (dm.heightPixels * 0.0613f).toInt() + jy
+        val skRight = (dm.widthPixels * 0.971f).toInt() - jx
+        val skBottom = (dm.heightPixels * 0.0984f).toInt() + jy
+        if (jitter) DebugLog.add("TEST", "自绘开屏：跳过键位置抖动 dx=$jx dy=$jy")
         // 用 Canvas 画字：没有 text 属性、没有任何可读的无障碍节点 —— 这才和真机一致
         val drawn = object : android.view.View(this) {
             private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -404,6 +428,12 @@ class AdTestActivity : AppCompatActivity() {
                     r.contains((x + loc2[0]).toInt(), (y + loc2[1]).toInt())
                 }
                 if (hit) {
+                    // `--ez failtest true` 时页面不关：用来模拟「点中了但广告还开着」，
+                    // 配合手动上滑回桌面，专门测「补发的那一发会不会落到桌面上」。
+                    if (intent.getBooleanExtra("failtest", false)) {
+                        DebugLog.add("TEST", "自绘开屏：命中跳过（failtest，保持不关）")
+                        return@setOnTouchListener true
+                    }
                     DebugLog.add("TEST", "自绘开屏：跳过键命中 ✓")
                     toast("自绘开屏：命中跳过")
                     finish()
@@ -734,6 +764,15 @@ class AdTestActivity : AppCompatActivity() {
         val root = findViewById<FrameLayout>(R.id.adRoot)
         val skip = findViewById<TextView>(R.id.tvSkip)
         skip.text = label
+
+        // noid=true 时把靶子的资源 id 抹掉（换成运行时生成的临时 id，没有资源名）。
+        // 用途：验证「自定义规则」是否真的生效。
+        // 因为 R.id.tvSkip 的资源名是 tvskip，而 tvskip 在 RuleTables.CERTAIN_IDS 里，
+        // 是强证据 —— 不抹掉的话，不加任何自定义规则服务也会点，测不出规则到底有没有起作用。
+        if (intent.getBooleanExtra("noid", false)) {
+            skip.id = View.generateViewId()
+            DebugLog.add("TEST", "靶子 id 已抹掉（noid=true），只剩文案「$label」可作证据")
+        }
 
         if (intent.getBooleanExtra("anytap", false)) installAnyTapProbe()
 

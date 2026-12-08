@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 低调包名版的显示名：与广告、跳过都没有语义关系 -->
+    <string name="app_name">专注</string>
+</resources>

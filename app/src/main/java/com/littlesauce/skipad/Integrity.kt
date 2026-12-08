@@ -174,9 +174,7 @@ object Integrity {
     }
 
     /** 官方下载 / 更新地址（应用不联网，所以只做展示与复制，不自动检查）。 */
-    const val OFFICIAL_CHANNEL = "百度网盘"
     const val OFFICIAL_LINK = "https://pan.baidu.com/s/5RzgMDzvJR_Lbo6vcKj0U6g"
-    const val OFFICIAL_EXTRACT = ""
 
     /** 官方指纹的可读形式，写死在界面上给用户核对。 */
     val OFFICIAL_FINGERPRINT_DISPLAY: String

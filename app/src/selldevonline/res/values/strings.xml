@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    售卖版「调试 + 联网」的文案覆盖。
+
+    变体矩阵里这一格是最少用的：既要验卡密（所以带调试面板和调试日志），
+    又要能跑在线同步（所以带 INTERNET 权限）。
+    平时验卡密用 `sellDev` 就够；这一版只在「怀疑某个订阅源在国内拉不下来、
+    想连着网络一起排查卡密状态」时才用得上。
+
+    卡密批次（BUILD_SALT）与正式售卖版完全一致，所以这里能激活的卡密，
+    在正式版里也一定能激活。
+
+    与 `sellDev` 的差别只有三处：名字多了「联网」、app_tagline 提到词库同步、
+    隐私说明改成「只在主动同步时联网」。
+-->
+<resources>
+
+    <string name="app_name">一闪·调试联网</string>
+    <string name="service_label">跳跳·开屏跳过（正式版·调试联网）</string>
+
+    <string name="app_tagline">开屏广告自动跳过 · 卡密授权 · 可调体验期 · 词库可同步（调试）</string>
+
+    <string name="update_title">关于版本</string>
+    <string name="update_body">这是售卖版的调试包（联网），不对外分发，也不提供任何下载地址。\n\n用途：在「授权页的调试面板」和「在线规则库」之间来回验证 —— 比如怀疑某个订阅源拉不下来，或者想确认联网同步词表之后卡密状态有没有被影响。\n\n注意：它和正式售卖版用的是同一套卡密规则，所以能激活的卡密在正式版里也一定能激活。</string>
+
+    <string name="guide_privacy">跳跳只在「在线规则库 → 立即同步」这一处联网，拉的是 GKD 社区的公开词表，不发截图、不发页面内容、不发设备信息。\n卡密不上传、不绑设备。\n这一版仅供内部测试，不要分发。\n作者 HAN WEI · 售卖版调试联网包</string>
+
+    <string name="row_feedback_sub">本机打包成一份文件，你决定发给谁 —— 只在你点「同步」时联网</string>
+
+</resources>

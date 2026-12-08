@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    调试联网版（devOnline）的文案。
+
+    为什么不跟 online 共享 src/online/res：AGP 会把 flavor 目录当成约定的资源目录，
+    再显式 sourceSets 加一遍同一份，同一个 string 会被 merger 判成重复资源
+    （实测报 `Duplicate resources`）。所以这里复制一份、只改名字，
+    manifest 继续共享 src/online/AndroidManifest.xml（那里没有字符串，不会冲突）。
+-->
+<resources>
+    <!-- 四种装法同时存在时，无障碍列表里必须一眼分得清 -->
+    <string name="app_name">青空·调试联网</string>
+    <string name="service_label">跳跳·开屏跳过（调试联网版）</string>
+
+    <string name="app_tagline">开屏广告自动跳过 · 词库可同步 · 调试版</string>
+
+    <string name="row_feedback_sub">本机打包成一份文件，你决定发给谁 —— 只在你点「同步」时联网</string>
+
+    <string name="update_body">这个版本能联网，但只会为「在线规则库」里你亲手点的「立即同步」发请求，拉的是公开的 GKD 社区订阅。它不会自动上传任何东西，也不会在后台偷偷更新。\n新版本仍发在百度网盘，复制下面的链接自己去看。</string>
+
+    <string name="guide_perm_body"><b>必需 · 无障碍服务</b>\n唯一必需的权限：读取屏幕控件 + 模拟点击。没有它就完全不能工作。\n\n<b>建议 · 自启动 / 后台运行</b>\n否则重启手机或被系统清理后，服务不会自己回来。\n\n<b>可选 · 网络</b>\n调试联网版才有。只在你点「在线规则库 → 立即同步」时用，拉公开词表，不上传任何本机数据。\n\n<b>不需要 · 存储、通知、悬浮窗</b>\n识别与点击全部在本机完成。</string>
+
+    <string name="guide_privacy">跳跳只在你亲手点「同步」时联网，拉的是公开词表；不上报、不截屏。\n记忆规则只保存控件 id / 文案 / 相对位置。\n作者 HAN WEI · 调试联网版</string>
+</resources>

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="brand">#FF3D6BFF</color>
+    <!-- 联系卡之类的「强调但不用白底」场景，跟品牌色同一色相 -->
+    <color name="brand_soft">#FFEFF3FF</color>
     <color name="ic_launcher_background">#FF1B1F2A</color>
 
     <!-- 浅色主题 -->
@@ -27,6 +29,10 @@
     <color name="hero_end">#FF7B61FF</color>
     <color name="on_hero">#FFFFFFFF</color>
     <color name="on_hero_soft">#CCFFFFFF</color>
+
+    <!-- 分段控件：轨道比卡片再压一档，选中块比卡片亮一档 -->
+    <color name="segment_track">#FFE7EBF3</color>
+    <color name="segment_thumb">#263D6BFF</color>
 
     <!-- 弹窗 -->
     <color name="dialog_bg">#FFFFFFFF</color>

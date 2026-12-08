@@ -1,0 +1,26 @@
+{
+  "name": "zhihu-btnskip",
+  "pkg": "com.zhihu.android",
+  "screen": [1440, 3200],
+  "hasSkip": true,
+  "nodes": [
+    {"d":3,"c":"FrameLayout","r":[0,0,1440,3200],"i":"action_bar_root"},
+    {"d":4,"c":"FrameLayout","r":[0,0,1440,3200],"i":"content"},
+    {"d":6,"c":"RelativeLayout","r":[0,0,1440,3200],"k":true,"i":"launch_layout"},
+    {"d":7,"c":"RelativeLayout","r":[0,0,1440,3200],"i":"show_layout"},
+    {"d":8,"c":"RelativeLayout","r":[0,0,1440,3200],"k":true,"i":"launch_ad_layout"},
+    {"d":10,"c":"ImageView","r":[0,0,1440,3200],"i":"launch_ad_view_full"},
+    {"d":10,"c":"View","r":[0,0,1440,3200],"i":"screen_touch_view"},
+    {"d":10,"c":"RelativeLayout","r":[0,0,1440,2864],"i":"third_sdk_content_layout"},
+    {"d":10,"c":"ImageView","r":[0,0,1440,270],"i":"zhihu_logo_image_bg"},
+    {"d":10,"c":"ImageView","r":[0,161,280,224],"i":"zhihu_logo_image"},
+    {"d":10,"c":"RelativeLayout","r":[1161,144,1422,249],"i":"btn_skip_hot_zone"},
+    {"d":11,"c":"TextView","r":[1196,144,1387,233],"k":true,"i":"btn_skip","t":"跳过3"},
+    {"d":10,"c":"RelativeLayout","r":[140,2745,1300,2920],"k":true,"i":"launch_click_layout"},
+    {"d":11,"c":"RelativeLayout","r":[140,2745,1300,2920],"i":"rl_click_text"},
+    {"d":12,"c":"TextView","r":[517,2795,853,2870],"i":"launch_click_text","t":"点击查看详情"},
+    {"d":12,"c":"ImageView","r":[867,2804,923,2860],"i":"iv_click_icon"},
+    {"d":10,"c":"RelativeLayout","r":[0,3200,0,3200],"v":false,"i":"circle_click_area"},
+    {"d":2,"c":"TextureView","r":[676,2513,764,2706],"i":"pag_view"}
+  ]
+}

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    调试版（离线）的名称覆盖。
+
+    无障碍服务列表里四个变体可能同时存在，名字必须一眼分得清：
+        跳跳·开屏跳过                 ← clean（离线正式版）
+        跳跳·开屏跳过（调试版）        ← dev（本文件）
+        跳跳·开屏跳过（联网版）        ← online
+        跳跳·开屏跳过（调试联网版）    ← devOnline
+-->
+<resources>
+    <string name="app_name">青空·调试</string>
+    <string name="service_label">跳跳·开屏跳过（调试版）</string>
+</resources>

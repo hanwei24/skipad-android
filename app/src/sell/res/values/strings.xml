@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    售卖版（离线）对若干文案的覆盖。
+
+    这一版跟公测版的三个产品差异，全部落在这里 + License.kt：
+    1. 名字带「正式版」后缀 —— 无障碍列表里两版同时装着时用户必须能分清，
+       否则他很可能开了公测版那条，然后以为正式版没生效。
+    2. 更新段落整段改写：**不写任何下载链接**。售卖版是卖给人用的，
+       不该把用户导向公测渠道，也不该让人以为「这版本能自己升级」。
+    3. 隐私说明改口径：这一版有卡密校验，虽然全在本机做，也得说明白。
+-->
+<resources>
+
+    <string name="app_name">一闪</string>
+    <string name="service_label">跳跳·开屏跳过（正式版）</string>
+
+    <string name="app_tagline">开屏广告自动跳过 · 卡密授权 · 无广告无弹窗</string>
+
+    <string name="update_title">关于版本</string>
+    <string name="update_body">这个版本不提供更新检查，也没有任何下载地址 —— 它的定位是「拿到手就一直用」，不该出现「要不要更新」这种分心的事。\n\n需要新版本时，直接找给你这个安装包的人就行；换手机或重装，用原来那张卡密。</string>
+
+    <string name="guide_privacy">跳跳不联网、不上报、不截屏；记忆规则只保存控件 id / 文案 / 相对位置。\n卡密不上传、不绑设备，换机或重装输入原卡密即可。\n作者 HAN WEI · 正式版</string>
+
+    <string name="row_feedback_sub">本机打包成一份文件，你决定发给谁 —— 应用自己不联网</string>
+
+</resources>

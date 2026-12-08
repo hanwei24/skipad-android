@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="brand">#FF6E93FF</color>
+    <!-- 深色下的「强调卡」底色：品牌色的极低透明度，别用浅色那版，否则白字落在近白底上 -->
+    <color name="brand_soft">#1F3D6BFF</color>
     <!-- 深色主题 -->
     <color name="bg">#FF0D0F14</color>
     <color name="bg_top">#FF0B0D12</color>
@@ -22,6 +24,10 @@
     <color name="hero_end">#FF5B4BD6</color>
     <color name="on_hero">#FFFFFFFF</color>
     <color name="on_hero_soft">#CCFFFFFF</color>
+
+    <!-- 分段控件：深色下轨道更深、选中块更亮（不能照搬浅色的 card_bg，那会越选越暗） -->
+    <color name="segment_track">#FF0B0E14</color>
+    <color name="segment_thumb">#383D6BFF</color>
 
     <color name="dialog_bg">#FF151821</color>
     <color name="badge_current">#2634D399</color>

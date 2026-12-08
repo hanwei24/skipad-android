@@ -35,6 +35,39 @@ object Capture {
     private var out: BufferedWriter? = null
     private var current: File? = null
 
+    /**
+     * v1.23.2：改成异步落盘。
+     *
+     * 以前每写一行就 `flush()` 一次，而且是在无障碍服务的主线程上 —— 开着「持续记录」
+     * 时一拍能写 4~5 行，等于每 110ms 就同步刷 4~5 次磁盘。真机表现就是开屏那两秒
+     * 明显卡顿、跳过提示要等一会儿才出来。
+     *
+     * 现在：主线程只往队列里塞字符串（几乎零成本），单独的 writer 线程每 250ms
+     * 批量 flush 一次。退出时 [stop] 会把队列排空。
+     */
+    private val queue = java.util.concurrent.LinkedBlockingQueue<String>(4096)
+    private var writer: Thread? = null
+
+    /**
+     * v1.24.13 R10：可以扔到 writer 线程上干的活。
+     *
+     * 起因是 DiagDump.describe(root)：一趟几百个节点的 text / id / bounds 取用 + 拼串，
+     * 单份十几毫秒，而它原来就跑在无障碍回调那条主线程上 —— 和一拍扫描抢同一根线程。
+     * 现在主线程只交一个闭包（顺手把 roots 的引用带走），拼串与落盘都在 writer 线程做。
+     *
+     * 容量 64：只是诊断用的树 dump（4 秒最多一份），真塞满说明磁盘已经跟不上，丢掉即可。
+     */
+    private val tasks = java.util.concurrent.LinkedBlockingQueue<() -> Unit>(64)
+
+    /** 主线程只做「入队」，不做任何字符串拼接。 */
+    fun task(block: () -> Unit) {
+        if (!active) return
+        tasks.offer(block)
+    }
+
+    @Volatile
+    private var stopping = false
+
     @Volatile
     private var active = false
 
@@ -55,6 +88,7 @@ object Capture {
                 out = BufferedWriter(FileWriter(f, true))
                 current = f
                 active = true
+                startWriter(f)
                 write(header)
                 f.absolutePath
             }.getOrElse {
@@ -67,11 +101,12 @@ object Capture {
     }
 
     fun stop() {
-        synchronized(lock) {
-            runCatching { out?.flush(); out?.close() }
-            out = null
-            active = false
-        }
+        stopping = true
+        runCatching { writer?.join(600) }
+        writer = null
+        runCatching { out?.flush(); out?.close() }
+        out = null
+        active = false
     }
 
     /** 由 DebugLog 调用；未开启时是空转。 */
@@ -81,13 +116,42 @@ object Capture {
     }
 
     private fun write(text: String) {
-        synchronized(lock) {
-            val w = out ?: return
-            runCatching {
-                w.write(text)
-                if (!text.endsWith("\n")) w.write("\n")
-                w.flush()
+        // 主线程只入队；满了就丢（宁可少一行日志，也不卡住服务）
+        if (!active) return
+        queue.offer(text)
+    }
+
+    private fun startWriter(f: File) {
+        stopping = false
+        writer = Thread({
+            val sb = StringBuilder(8192)
+            while (!stopping || queue.isNotEmpty() || tasks.isNotEmpty()) {
+                // 先把排队的重活干完（树 dump）：干完它会往 queue 里塞若干行。
+                while (true) {
+                    val job = tasks.poll() ?: break
+                    runCatching { job() }
+                }
+                val line = runCatching {
+                    if (tasks.isNotEmpty()) null
+                    else queue.poll(250, java.util.concurrent.TimeUnit.MILLISECONDS)
+                }.getOrNull()
+                if (line != null) {
+                    sb.append(line)
+                    if (!line.endsWith("\n")) sb.append('\n')
+                }
+                // 攒到一批或队列空了再刷
+                if (sb.isNotEmpty() && (queue.isEmpty() || sb.length > 4096)) {
+                    runCatching {
+                        java.io.FileWriter(f, true).use { w ->
+                            w.write(sb.toString())
+                        }
+                    }
+                    sb.setLength(0)
+                }
             }
+        }, "skipad-capture").apply {
+            isDaemon = true
+            start()
         }
     }
 

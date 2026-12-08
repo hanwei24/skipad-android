@@ -27,7 +27,8 @@ object SelfCheck {
         val screenH: Int,
         val densityDpi: Int,
         val deviceClass: String,
-        val serviceRunning: Boolean
+        val serviceRunning: Boolean,
+        val compat: List<Compat.Finding> = emptyList()
     ) {
         val pass: Boolean get() = steps.all { it.ok }
 
@@ -62,6 +63,7 @@ object SelfCheck {
         val running = SkipAdService.state(ctx) == SkipAdService.State.RUNNING
         val cls = deviceClass(w, h, dpi)
         val profile = DeviceProfile.ensure(ctx)
+        val compat = Compat.check(ctx)
 
         val steps = listOf(
             Step(
@@ -77,10 +79,25 @@ object SelfCheck {
                 profile.topInset > 0
             ),
             Step("无障碍服务", if (running) "运行中" else "未开启，稍后可在菜单里补", running),
-            Step("校准判定区域", cornerHint(cls), true)
-        )
+            Step("校准判定区域", cornerHint(cls), true),
+            // v1.21.18：兼容性单独成一步。有问题时 ok=false，标题直接写结论，
+            // 用户不用去猜「到底哪里不兼容」。具体怎么修在点开的详情里。
+            Step(
+                "机型兼容性",
+                if (compat.none { it.level == Compat.BLOCK }) {
+                    "本机 ${Compat.deviceLine()}，没有阻断项"
+                } else {
+                    compat.filter { it.level == Compat.BLOCK }.joinToString("；") { it.text }
+                },
+                compat.none { it.level == Compat.BLOCK }
+            )
+        ) + Guard.fullCheck(ctx).map { g ->
+            // v1.22.1：签名 / 注入 / root / 模拟器 / 网络权限五项安全体检
+            // 并入首次启动自检 —— 用户在这一屏就能看到「这台机器的环境值不值得信任」
+            Step("安全 · ${g.title}", g.detail, g.ok)
+        }
 
-        return Report(steps, w, h, dpi, cls, running)
+        return Report(steps, w, h, dpi, cls, running, compat)
     }
 
     /** 按短边 dp 判定设备形态，和识别引擎的宽松档位对应。 */

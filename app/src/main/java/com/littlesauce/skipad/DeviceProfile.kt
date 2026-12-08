@@ -1,7 +1,6 @@
 package com.littlesauce.skipad
 
 import android.content.Context
-import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
 import android.provider.Settings
@@ -52,8 +51,6 @@ object DeviceProfile {
         val knownName: String?,
         val measured: Boolean
     ) {
-        val isGestureNav: Boolean get() = navigationMode == 2
-
         val navText: String
             get() = when (navigationMode) {
                 0 -> "三键导航"
@@ -124,14 +121,17 @@ object DeviceProfile {
             )
 
             return listOf(
-                // ① 两种 SDK 的共同覆盖区中心 —— 竖屏/横屏/平板都命中
-                at(right - dp(40f), top + dp(15f)),
-                // ② 更贴右上角（迅雷这类往外画的）
-                at(right - dp(22f), top + dp(9f)),
-                // ③ 往左缩（素材居中、跳过键跟着素材内缩的）
+                // ① 距状态栏 32dp：百度网盘这一档（实测跳过键在 y≈266~329），
+                //    以前第一发打 15dp，正好落在它上面那条「广告」标签上，白打。
+                //    x 从 40dp 收到 52dp：实测滴滴那版跳过键右边缘就在 x=1300，
+                //    打 (right-40dp) 正好压在边界外一像素，点空。
+                at(right - dp(52f), top + dp(32f)),
+                // ② 距状态栏 9dp：迅雷这类把跳过键贴到状态栏下沿的
+                at(right - dp(40f), top + dp(9f)),
+                // ③ 更贴右上角（素材自绘、往外画的）
+                at(right - dp(22f), top + dp(15f)),
+                // ④ 往左缩（素材居中、跳过键跟着素材内缩的）
                 at(right - dp(60f), top + dp(22f)),
-                // ④ 往下让（跳过键在第二行、或带副标题的）
-                at(right - dp(30f), top + dp(32f)),
                 // ⑤ 底部右侧（部分信息流/插屏把关闭放右下）
                 at(right - dp(40f), bottomLimit - dp(60f))
             )

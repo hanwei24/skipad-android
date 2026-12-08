@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 公测版（离线）的显示名：与「跳跳 / skip / ad」都没有语义关系 -->
+    <string name="app_name">青空</string>
+</resources>

@@ -29,6 +29,10 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
 
     /** 模拟清单对话框；重开前要先关掉旧的，否则会一层层叠上去。 */
     private var simDialog: androidx.appcompat.app.AlertDialog? = null
+    private var changelogDialog: androidx.appcompat.app.AlertDialog? = null
+
+    /** 下载中标记：防止连点「下载并安装」叠出多个下载线程。 */
+    private var updating = false
 
     private val ui = Handler(Looper.getMainLooper())
 
@@ -48,6 +52,11 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
 
         Prefs.initDefaults(this)
         Prefs.migrateForFlavor(this)
+        // 售卖版的试用期从这里起算。放在 Activity 而不是只放在 Service，
+        // 是因为用户完全可能装了包、打开看一眼、一直没去开无障碍 ——
+        // 那种情况下 Service.onCreate 永远不执行，trial_start 一直是 0，
+        // info() 就会一直显示「还剩 7 天」，等于永久白用。幂等，重复调用只更新时间戳。
+        License.init(this)
 
         // 自动化排查入口：adb shell am start -n <包名>/.MainActivity --ez diag true
         // 省得为了打开「记录识别现场」去手点开关（发布版不可 debuggable，adb 改不了 SharedPreferences）。
@@ -107,6 +116,37 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         adapter.setServiceState(SkipAdService.state(this))
         ui.removeCallbacks(ticker)
         ui.post(ticker)
+        ui.postDelayed({ checkHealthOnce() }, 500L)
+        // v1.24.14：静默查一次更新（6 小时内不重复查，不弹窗，只改副标题）
+        ui.postDelayed({ silentUpdateCheck() }, 1200L)
+    }
+
+    /**
+     * 看门狗（v1.23.3）。
+     *
+     * 用户最容易卡在「莫名其妙突然不跳了」：无障碍在设置里明明开着，实际服务早被系统
+     * 掐了。状态卡那行字太轻，这里补一次强度更高的对话框，但**只提示一次**——
+     * 12 小时内不重复弹，否则每次回首页都被拦，反而烦。
+     */
+    private fun checkHealthOnce() {
+        if (isFinishing) return
+        val h = SkipAdService.health(this)
+        val revoked = h == SkipAdService.Health.OFF && Prefs.everBound(this)
+        if (h != SkipAdService.Health.DEAD && h != SkipAdService.Health.STALE && !revoked) return
+        val sp = getSharedPreferences("health", MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - sp.getLong("lastPromptAt", 0L) < 12 * 3600_000L) return
+        sp.edit().putLong("lastPromptAt", now).apply()
+        val body = if (h == SkipAdService.Health.STALE) R.string.health_stale
+        else R.string.health_dead_body
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.health_dead_title)
+            .setMessage(body)
+            .setPositiveButton(R.string.health_go) { _, _ ->
+                SkipAdService.openAccessibilitySettings(this)
+            }
+            .setNegativeButton("知道了", null)
+            .show()
     }
 
     /** 服务里点「生成反馈」拉起来时，直接打开反馈对话框（只处理一次）。 */
@@ -285,18 +325,30 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             } else {
                 "本机：$mine\n官方：$official"
             }
-        view.findViewById<android.widget.TextView>(R.id.tvPanLink).text = Integrity.OFFICIAL_LINK
+        // v1.23.0：售卖版不露任何下载地址（连这一行的网盘地址也不给）。
+        // 指纹仍然显示 —— 那是「验明正身」，不是「去哪下载」，两件事。
+        // 注意要藏的是整个 blkGet 区块：只藏链接的话二维码还在，照样能扫去下公测包。
+        val showLink = !BuildConfig.SELL
+        if (showLink) {
+            view.findViewById<android.widget.TextView>(R.id.tvPanLink).text = Integrity.OFFICIAL_LINK
+        } else {
+            view.findViewById<android.view.View>(R.id.blkGet).visibility = android.view.View.GONE
+            view.findViewById<android.view.View>(R.id.divGet).visibility = android.view.View.GONE
+        }
 
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+        val builder = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(if (v.official) "官方原版 · ${Integrity.OFFICIAL_FINGERPRINT_DISPLAY}" else "⚠ 非官方版本")
             .setView(view)
-            .setPositiveButton("复制链接") { _, _ ->
+        if (showLink) {
+            builder.setPositiveButton("复制链接") { _, _ ->
                 val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 cm.setPrimaryClip(
                     android.content.ClipData.newPlainText("跳跳更新地址", Integrity.OFFICIAL_LINK)
                 )
                 toast(getString(R.string.update_copied))
             }
+        }
+        builder
             .setNeutralButton("复制指纹") { _, _ ->
                 val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 cm.setPrimaryClip(
@@ -308,18 +360,41 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             .show()
     }
 
+    /** 更新记录里的 **强调** 在 TextView 上原样显示了星号，这里转成粗体并去掉标记。 */
+    private fun richText(raw: String): CharSequence {
+        val out = android.text.SpannableStringBuilder()
+        raw.split("**").forEachIndexed { i, part ->
+            val start = out.length
+            out.append(part)
+            if (i % 2 == 1 && out.length > start) {
+                out.setSpan(
+                    android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                    start, out.length,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+            }
+        }
+        return out
+    }
+
     /** 版本号点开的更新记录：渐变头 + 时间轴卡片。 */
     override fun onShowChangelog() {
+        // v1.23.1：连点版本号会叠出一堆弹窗，而且每点一次都要把几十条记录重新 inflate 一遍，
+        // 卡顿就是这么来的。这里只允许一个实例，正在显示时直接吞掉后续点击。
+        if (changelogDialog?.isShowing == true) return
+
         val view = layoutInflater.inflate(R.layout.dialog_changelog, null)
         val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setView(view).create()
+        changelogDialog = dialog
 
         view.findViewById<android.widget.TextView>(R.id.tvChangelogCurrent).text =
             "当前版本 v${Changelog.currentVersion(this)}"
 
         val list = view.findViewById<android.widget.LinearLayout>(R.id.llChangelog)
         val now = Changelog.current(this)
+        val shown = Changelog.display(BuildConfig.SELL)
 
-        Changelog.entries.forEachIndexed { index, entry ->
+        shown.forEachIndexed { index, entry ->
             val item = layoutInflater.inflate(R.layout.item_changelog, list, false)
             val isCurrent = entry.version == now.version
 
@@ -331,9 +406,9 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             item.findViewById<android.widget.TextView>(R.id.tvBadge).visibility =
                 if (isCurrent) android.view.View.VISIBLE else android.view.View.GONE
             item.findViewById<android.widget.TextView>(R.id.tvItems).text =
-                entry.highlights.joinToString("\n") { "·  $it" }
+                richText(entry.highlights.joinToString("\n") { "·  $it" })
 
-            if (index == Changelog.entries.lastIndex) {
+            if (index == shown.lastIndex) {
                 item.findViewById<android.view.View>(R.id.vLine).visibility = android.view.View.INVISIBLE
             }
             list.addView(item)
@@ -355,6 +430,7 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             view.findViewById<android.widget.ScrollView>(R.id.svChangelog).layoutParams.height =
                 (metrics.heightPixels * 0.55f).toInt()
         }
+        dialog.setOnDismissListener { if (changelogDialog === dialog) changelogDialog = null }
         dialog.show()
     }
 
@@ -397,7 +473,7 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
                     pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
                 }.getOrDefault(pkg)
                 val lines = list.sortedByDescending { it.hits }.joinToString("\n") {
-                    "  ${it.title()}   ${it.hits} 次 · ${fmt.format(java.util.Date(it.at))}"
+                    "  ${it.title()}   ${it.statText()} · ${fmt.format(java.util.Date(it.at))}"
                 }
                 "$label  ($pkg)\n$lines"
             }
@@ -417,6 +493,167 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
             .setNegativeButton("关闭", null)
             .show()
     }
+    override fun onShowRuleLib() {
+        // v1.21.18：从「弹窗把数字念一遍」改成独立页面 + 四个选项卡，能逐条看规则。
+        RuleLibActivity.open(this)
+    }
+
+    override fun onShowCustomRules() {
+        // v1.21.18：自定义规则页，给编译时没覆盖到的应用补一条匹配规则。
+        CustomRuleActivity.open(this)
+    }
+
+    override fun onRefresh() {
+        // v1.22.1：清掉安全巡检提示后重画首页（警示卡是按状态现算的）
+        recreate()
+    }
+
+    /**
+     * v1.22.2：安全自检报告。
+     *
+     * 为什么放在后台线程跑：fullCheck 里有「连本地 4 个调试端口」（最坏各 120ms 超时）
+     * 和读 /proc/self/maps，放主线程会让点开的一瞬间卡住。
+     * 为什么要给「复制」：用户说要拿它当靶子做攻防，报告得能整篇带走。
+     */
+    override fun onShowSafetyReport() {
+        val dlg = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.safety_dialog_title))
+            .setMessage("检查中…")
+            .setPositiveButton(getString(R.string.safety_copy), null)
+            .setNeutralButton(getString(R.string.safety_share), null)
+            .setNegativeButton("关闭", null)
+            .create()
+        dlg.show()
+
+        val report = java.util.concurrent.atomic.AtomicReference("")
+        Thread {
+            report.set(runCatching { Guard.fullReport(this) }
+                .getOrElse { "生成失败：" + (it.message ?: it.javaClass.simpleName) })
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                dlg.setMessage(report.get())
+                dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                            as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("跳跳安全报告", report.get()))
+                    android.widget.Toast.makeText(this, R.string.safety_copied, android.widget.Toast.LENGTH_SHORT).show()
+                }
+                dlg.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "跳跳安全自检报告")
+                        putExtra(android.content.Intent.EXTRA_TEXT, report.get())
+                    }
+                    runCatching { startActivity(android.content.Intent.createChooser(send, "分享报告")) }
+                }
+            }
+        }.start()
+    }
+
+    override fun onShowLicense() {
+        LicenseActivity.open(this)
+    }
+
+    override fun onShowFlavor() {
+        // v1.21.18：版本说明。离线版看「为什么这个版本永远不联网」，
+        // 联网版看「多了网络权限换来什么、代价是什么」。
+        FlavorActivity.open(this)
+    }
+
+    override fun onShowOnlineRules() {
+        // 只有 online 版有入口；离线版这里是死分支
+        if (BuildConfig.ONLINE) OnlineRuleActivity.open(this)
+    }
+
+    // ------------------------------------------------------------------ 自更新（v1.24.14）
+
+    /**
+     * 手动「检查更新」。
+     *
+     * 三种结局要分清楚，用户点一下得知道到底怎么了：
+     *  - 连不上 → 副标题写「连不上，稍后再试」，不弹窗；
+     *  - 已是最新 → 副标题写版本号，弹个 toast 就够；
+     *  - 有新版本 → 弹窗给「下载并安装 / 忽略此版本 / 以后再说」。
+     */
+    override fun onCheckUpdate() {
+        if (!UpdateChecker.enabled) return
+        if (updating) return
+        adapter.setUpdateHint(getString(R.string.update_sub_checking), null)
+        UpdateChecker.check(this) { ok, info ->
+            if (isFinishing) return@check
+            if (!ok) {
+                adapter.setUpdateHint(getString(R.string.update_sub_offline), null)
+                toast("连不上更新服务，稍后再试")
+                return@check
+            }
+            if (info == null) {
+                adapter.setUpdateHint(getString(R.string.update_sub_latest, BuildConfig.VERSION_NAME), null)
+                toast("已经是最新版本 v${BuildConfig.VERSION_NAME}")
+                return@check
+            }
+            adapter.setUpdateHint(getString(R.string.update_sub_found, info.name), info.name)
+            showUpdateDialog(info)
+        }
+    }
+
+    private fun showUpdateDialog(info: UpdateChecker.Info) {
+        val body = buildString {
+            append("当前 v${BuildConfig.VERSION_NAME} → 新版本 v${info.name}")
+            if (info.notes.isNotBlank()) {
+                append("\n\n")
+                append(info.notes.trim().take(600))
+            }
+            append("\n\n下载完会拉起系统安装器；装的时候系统还会问一次「继续安装」，点它就好。")
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.update_title)
+            .setMessage(body)
+            .setPositiveButton(R.string.update_now) { _, _ -> startUpdateDownload(info) }
+            .setNeutralButton(R.string.update_ignore) { _, _ ->
+                Prefs.setUpdateIgnoredCode(this, info.code)
+                adapter.setUpdateHint(getString(R.string.update_sub), null)
+                toast("已忽略 v${info.name}，下个版本会再提醒")
+            }
+            .setNegativeButton(R.string.update_later, null)
+            .show()
+    }
+
+    private fun startUpdateDownload(info: UpdateChecker.Info) {
+        updating = true
+        adapter.setUpdateHint(getString(R.string.update_downloading), info.name)
+        UpdateChecker.download(this, info) { file ->
+            updating = false
+            if (file == null) {
+                adapter.setUpdateHint(getString(R.string.update_sub_found, info.name), info.name)
+                return@download
+            }
+            adapter.setUpdateHint(getString(R.string.update_sub_found, info.name), info.name)
+            UpdateChecker.install(this, file)
+        }
+    }
+
+    /**
+     * 启动时静默查一次：只更新副标题/徽标，不弹窗。
+     *
+     * 6 小时内查过就跳过 —— 用户一天开十次应用，没必要查十次；
+     * 这个间隔也顺便把 raw.githubusercontent 的请求量压到「可忽略」。
+     */
+    private fun silentUpdateCheck() {
+        if (!UpdateChecker.enabled) return
+        val last = Prefs.updateLastCheckAt(this)
+        if (System.currentTimeMillis() - last < 6 * 3600_000L) return
+        UpdateChecker.check(this) { ok, info ->
+            if (isFinishing) return@check
+            when {
+                !ok -> Unit
+                info == null -> adapter.setUpdateHint(
+                    getString(R.string.update_sub_latest, BuildConfig.VERSION_NAME), null
+                )
+                else -> adapter.setUpdateHint(getString(R.string.update_sub_found, info.name), info.name)
+            }
+        }
+    }
+
     override fun onThemeChanged(mode: Int) {
         if (Prefs.theme(this) == mode) return
         Prefs.setTheme(this, mode)
@@ -451,12 +688,48 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
                 loadApps()
                 toast("已清除")
             }
+            .setNeutralButton("解除冷静") { _, _ ->
+                // v1.24.1：失败冷静期是自动踩的刹车，用户想立刻恢复手点一下就放行。
+                RunawayGuard.clearAll(this)
+                toast("已解除全部应用的冷静期")
+            }
             .setNegativeButton("关闭", null)
             .show()
     }
 
-    override fun onShowLogs() {
-        val logs = DebugLog.dump()
+    /**
+     * 失败冷静（v1.24.3）。
+     *
+     * 以前只能从「风险提示」卡片里点进来看，那条卡片要有失败记录才出现，
+     * 于是「解除冷静」在真机上等于找不到。现在首页固定一行，点开就是这个面板：
+     * 谁在冷静、还剩多久、一键全解除。
+     */
+    override fun onShowCalm() {
+        val rows = RunawayGuard.active(this, android.os.SystemClock.uptimeMillis())
+        if (rows.isEmpty()) {
+            toast(getString(R.string.calm_none))
+            return
+        }
+        val body = rows.joinToString("\n\n") { (pkg, fails, remain) ->
+            val label = runCatching {
+                val pm = packageManager
+                pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+            }.getOrDefault(pkg)
+            getString(R.string.calm_row, label, pkg, fails, (remain / 1000L).toInt())
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.calm_dialog_title, rows.size))
+            .setMessage("$body\n\n${getString(R.string.calm_dialog_hint)}")
+            .setPositiveButton(R.string.calm_release_all) { _, _ ->
+                RunawayGuard.clearAll(this)
+                loadApps()
+                toast(getString(R.string.calm_released))
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    override fun onShowLogs() {        val logs = DebugLog.dump()
         val text = if (logs.isEmpty()) getString(R.string.no_log_yet) else logs.joinToString("\n")
         showTextDialog("运行日志（最近 ${logs.size} 条）", text)
     }
@@ -498,7 +771,8 @@ class MainActivity : AppCompatActivity(), MainAdapter.Callbacks {
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
             .setTitle(warnTitle)
             .setMessage(warnBody)
-            .setPositiveButton("开始模拟") { _, _ -> showSimList() }
+            // v1.21.18：从「弹清单一项一项点」改成「进压测页自动串行跑 + 进度条」。
+            .setPositiveButton("开始压测") { _, _ -> StressActivity.open(this) }
             .setNegativeButton("不用了", null)
             .show()
     }

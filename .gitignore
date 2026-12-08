@@ -1,4 +1,4 @@
-﻿# 构建产物
+# 构建产物
 *.iml
 .gradle/
 .kotlin/
@@ -29,6 +29,8 @@ desktop.ini
 *.jks
 *.keystore
 keystore.properties
+# 售卖批次盐：进了仓库等于把这一批卡密的算法公开
+sell.properties
 
 # 发布产物（APK 是二进制，只保留当前版本，历史版本请用 Release 附件）
 !releases/**/*.apk

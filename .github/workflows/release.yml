@@ -1,0 +1,127 @@
+name: release
+
+# 打 tag 就出包：v1.24.13 → 九个 APK 全进 Release，顺手把更新清单写到 main。
+#
+# 为什么不用 GitHub 的 Releases API 做「检查更新」：未认证 60 次/小时/IP，
+# 更新窗口一大就全变 403。清单走 raw.githubusercontent.com（不限流），
+# APK 走 Release 下载直链，客户端只做一次 GET + 一次 sha256 比对。
+#
+# 需要的 Secrets：
+#   KEYSTORE_B64    keystore/release.jks 的 base64（PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes("release.jks"))）
+#   KEY_ALIAS       签名别名
+#   KEYSTORE_PASS   签名库口令
+#   KEY_PASS        签名条目口令
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 还原签名库
+        run: |
+          mkdir -p keystore
+          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > keystore/release.jks
+          cat > keystore/keystore.properties <<EOF
+          storeFile=release.jks
+          storePassword=${{ secrets.KEYSTORE_PASS }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          keyPassword=${{ secrets.KEY_PASS }}
+          EOF
+
+      - name: 售卖版 salt（缺失则售卖变体自动跳过）
+        run: |
+          if [ -n "${{ secrets.SELL_SALT }}" ]; then
+            printf 'salt=%s\n' "${{ secrets.SELL_SALT }}" > sell.properties
+          fi
+
+      - name: 编译九个变体
+        run: |
+          chmod +x gradlew
+          # 没有 SELL_SALT 时跳过售卖变体（否则 salt 门禁会直接让构建失败，这是故意的）
+          if [ -f sell.properties ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            ./gradlew assembleOnlineRelease assembleDevOnlineRelease \
+                      assembleCleanRelease assembleDevRelease assembleQuietRelease --no-daemon
+          fi
+
+      - name: 收集产物并生成清单
+        id: pack
+        run: |
+          VERSION_CODE=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts | head -1)
+          VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -1)
+          mkdir -p dist
+          declare -A MAP=(
+            [online]=app/build/outputs/apk/online/release/app-online-release.apk
+            [devOnline]=app/build/outputs/apk/devOnline/release/app-devOnline-release.apk
+            [clean]=app/build/outputs/apk/clean/release/app-clean-release.apk
+            [dev]=app/build/outputs/apk/dev/release/app-dev-release.apk
+            [quiet]=app/build/outputs/apk/quiet/release/app-quiet-release.apk
+            [sellOnline]=app/build/outputs/apk/sellOnline/release/app-sellOnline-release.apk
+            [sellDevOnline]=app/build/outputs/apk/sellDevOnline/release/app-sellDevOnline-release.apk
+            [sell]=app/build/outputs/apk/sell/release/app-sell-release.apk
+            [sellDev]=app/build/outputs/apk/sellDev/release/app-sellDev-release.apk
+          )
+          for k in "${!MAP[@]}"; do
+            src="${MAP[$k]}"
+            [ -f "$src" ] || { echo "缺少 $src"; continue; }
+            cp "$src" "dist/tiaotiao-${k}-v${VERSION_CODE}.apk"
+          done
+          SHA_ONLINE=$(sha256sum "dist/tiaotiao-online-v${VERSION_CODE}.apk" | cut -d' ' -f1)
+          SHA_SELL=$(sha256sum "dist/tiaotiao-sellOnline-v${VERSION_CODE}.apk" 2>/dev/null | cut -d' ' -f1 || echo "")
+          TAG="${GITHUB_REF_NAME}"
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
+          cat > update/latest-beta.json <<EOF
+          {
+            "versionCode": ${VERSION_CODE},
+            "versionName": "${VERSION_NAME}",
+            "url": "${BASE}/tiaotiao-online-v${VERSION_CODE}.apk",
+            "sha256": "${SHA_ONLINE}",
+            "notes": "见 Release 说明"
+          }
+          EOF
+          if [ -n "$SHA_SELL" ]; then
+            cat > update/latest-sell.json <<EOF
+          {
+            "versionCode": ${VERSION_CODE},
+            "versionName": "${VERSION_NAME}",
+            "url": "${BASE}/tiaotiao-sellOnline-v${VERSION_CODE}.apk",
+            "sha256": "${SHA_SELL}",
+            "notes": "见 Release 说明"
+          }
+          EOF
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: 上传 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true
+
+      - name: 回写更新清单到 main
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B main origin/main
+          git add update/latest-beta.json update/latest-sell.json
+          git diff --cached --quiet || git commit -m "chore(update): 清单指向 ${{ github.ref_name }}"
+          git push origin main

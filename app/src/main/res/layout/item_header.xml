@@ -186,6 +186,27 @@
                 android:textSize="12sp"
                 android:visibility="gone" />
 
+            <!-- v1.23.3 看门狗：无障碍「设置里是开的，但服务其实没在跑 / 收不到事件」。
+                 系统（尤其 HyperOS）会在装包、清后台、省电策略之后悄悄把服务关掉，
+                 用户看到的只是「突然不跳了」，首页必须自己把这件事说出来。 -->
+            <TextView
+                android:id="@+id/tvHealthBanner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_soft_warn"
+                android:clickable="true"
+                android:focusable="true"
+                android:lineSpacingExtra="2dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="9dp"
+                android:paddingBottom="9dp"
+                android:textColor="@color/danger"
+                android:textSize="12.5sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -212,6 +233,117 @@
                     android:text="@string/close_a11y"
                     android:textSize="13sp" />
             </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!--
+        授权卡（v1.23.1，只有售卖版显示）。
+
+        以前授权状态藏在「诊断」组里的「授权与卡密」一行，用户得自己找；
+        现在放到首页第二块：还剩几天、有没有激活，一眼看到，点一下就进卡密页。
+    -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardLicense"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="@color/brand_soft"
+        app:strokeColor="@color/brand"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvLicState"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="@color/brand"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    tools:text="体验中 · 还剩 7 天" />
+
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvLicSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:lineSpacingExtra="2dp"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
+                tools:text="点这里输入卡密，立刻变成永久版" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnLicEnter"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/lic_banner_enter"
+                    android:textSize="13sp" />
+
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!--
+        警示区：全应用唯一一处「需要你注意」的汇总。
+
+        以前警示散在四处（状态卡里的失败横幅、诊断组里的红字、官方卡里的红条、
+        更新卡里的黄条），用户得滑完全页才知道到底哪里不对，而且看不出轻重。
+        现在按优先级集中到这里：P0 阻断 > P1 风险 > P2 提醒 > P3 提示，
+        行由 MainAdapter.bindWarnings() 生成，没有条目时整张卡隐藏。
+    -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardWarn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp">
+
+            <TextView
+                android:id="@+id/tvWarnTitle"
+                style="@style/TextAppearance.SkipAd.Section"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/warn_section" />
+
+            <LinearLayout
+                android:id="@+id/llWarn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -278,41 +410,57 @@
                 android:layout_height="wrap_content"
                 android:text="@string/appearance" />
 
-            <com.google.android.material.button.MaterialButtonToggleGroup
-                android:id="@+id/tgTheme"
+            <!-- 轨道里浮一块：选中值一眼可辨，未选的只是淡字 -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                app:selectionRequired="true"
-                app:singleSelection="true">
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_segment_track"
+                android:padding="4dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnThemeFollow"
-                    style="@style/Widget.SkipAd.Button.Outlined"
-                    android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_weight="1"
-                    android:text="@string/theme_follow"
-                    android:textSize="12sp" />
+                <!--
+                    这里刻意不用 MaterialButtonToggleGroup：它会在 addView 时把首段削成
+                    「左圆右直」、末段削成「左直右圆」，三段连成一条被切开的横条。
+                    换成普通 LinearLayout + 三个按钮，选中态由 syncThemeSegments() 给，
+                    每段都是独立圆角，才像「轨道里浮着一块」。
+                -->
+                <LinearLayout
+                    android:id="@+id/tgTheme"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnThemeLight"
-                    style="@style/Widget.SkipAd.Button.Outlined"
-                    android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_weight="1"
-                    android:text="@string/theme_light"
-                    android:textSize="12sp" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnThemeFollow"
+                        style="@style/Widget.SkipAd.Button.Segment"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.SkipAd.Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:text="@string/theme_follow"
+                        android:textSize="13sp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnThemeDark"
-                    style="@style/Widget.SkipAd.Button.Outlined"
-                    android:layout_width="0dp"
-                    android:layout_height="42dp"
-                    android:layout_weight="1"
-                    android:text="@string/theme_dark"
-                    android:textSize="12sp" />
-            </com.google.android.material.button.MaterialButtonToggleGroup>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnThemeLight"
+                        style="@style/Widget.SkipAd.Button.Segment"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.SkipAd.Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:text="@string/theme_light"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnThemeDark"
+                        style="@style/Widget.SkipAd.Button.Segment"
+                        app:shapeAppearanceOverlay="@style/ShapeAppearance.SkipAd.Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:text="@string/theme_dark"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
 
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
@@ -781,6 +929,475 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/btnRuleLib"
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp">
+
+                <View
+                    android:id="@+id/accentRuleLib"
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/rule_lib_title"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/tvRuleLibBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_badge_current"
+                            android:paddingStart="7dp"
+                            android:paddingEnd="7dp"
+                            android:paddingTop="1dp"
+                            android:paddingBottom="1dp"
+                            android:textColor="@color/brand"
+                            android:textSize="10sp"
+                            tools:text="402 条" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvRuleLibSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="1dp"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp"
+                        tools:text="点开看认出哪些按钮、哪些应用有专属特征" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnCustomRule"
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp">
+
+                <View
+                    android:id="@+id/accentCustomRule"
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/custom_row_title"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/tvCustomBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_badge_current"
+                            android:paddingStart="7dp"
+                            android:paddingEnd="7dp"
+                            android:paddingTop="1dp"
+                            android:paddingBottom="1dp"
+                            android:textColor="@color/brand"
+                            android:textSize="10sp"
+                            tools:text="3 条" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvCustomSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="1dp"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp"
+                        tools:text="给没覆盖到的应用补一条：这个应用的跳过键长什么样" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <!-- v1.24.3：失败冷静（防失控）的常驻入口。
+                 之前只能从「风险提示」卡片里点进去看，那条卡片只有失败记录非空时才出现，
+                 用户根本找不到「解除冷静」；这里改成永远显示的一行，没冷静时也说明它是什么。 -->
+            <LinearLayout
+                android:id="@+id/btnCalm"
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp">
+
+                <View
+                    android:id="@+id/accentCalm"
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/calm_title"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/tvCalmBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_badge_current"
+                            android:paddingStart="7dp"
+                            android:paddingEnd="7dp"
+                            android:paddingTop="1dp"
+                            android:paddingBottom="1dp"
+                            android:textColor="@color/brand"
+                            android:textSize="10sp"
+                            android:visibility="gone"
+                            tools:text="2 个" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvCalmSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="1dp"
+                        android:text="@string/calm_sub_none"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <!-- v1.24.14：自更新入口。只有 HAS_UPDATE 的变体（online / devOnline）显示，
+                 离线版在 MainAdapter 里直接 GONE —— 它们连网络权限都没有。 -->
+            <LinearLayout
+                android:id="@+id/btnUpdate"
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp"
+                android:visibility="gone">
+
+                <View
+                    android:id="@+id/accentUpdate"
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/update_entry"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/tvUpdateBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_badge_current"
+                            android:paddingStart="7dp"
+                            android:paddingEnd="7dp"
+                            android:paddingTop="1dp"
+                            android:paddingBottom="1dp"
+                            android:textColor="@color/brand"
+                            android:textSize="10sp"
+                            android:visibility="gone"
+                            tools:text="1.24.14" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvUpdateSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="1dp"
+                        android:text="@string/update_sub"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvUpdateArrow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnFlavor"
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp">
+
+                <View
+                    android:id="@+id/accentFlavor"
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/flavor_entry"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvFlavorSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="1dp"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp"
+                        tools:text="纯离线版 · 没有网络权限 · 规则随安装包" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnOnline"
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp"
+                android:visibility="gone">
+
+                <View
+                    android:id="@+id/accentOnline"
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/online_entry"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/tvOnlineBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_badge_current"
+                            android:paddingStart="7dp"
+                            android:paddingTop="1dp"
+                            android:paddingEnd="7dp"
+                            android:paddingBottom="1dp"
+                            android:textColor="@color/brand"
+                            android:textSize="10sp"
+                            tools:text="0 条" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvOnlineSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="1dp"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp"
+                        tools:text="从社区订阅补词表，不改安装包" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnSafetyReport"
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp">
+
+                <View
+                    android:id="@+id/accentSafety"
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/safety_title"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvSafetySub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="1dp"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp"
+                        tools:text="12 项 · 0 项异常 · 点开可复制" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <!-- v1.23.0：售卖版专用 —— 授权与卡密。免费版默认隐藏。 -->
+            <LinearLayout
+                android:id="@+id/btnLicense"
+                style="@style/Widget.SkipAd.SettingRow"
+                android:layout_marginTop="8dp"
+                android:visibility="gone">
+
+                <View
+                    android:id="@+id/accentLicense"
+                    android:layout_width="3dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_row_accent" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/lic_row_title"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvLicenseSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="1dp"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="11sp"
+                        tools:text="体验中 · 还剩 7 天" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@color/text_tertiary"
+                    android:textSize="18sp" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/btnGestureTest"
                 style="@style/Widget.SkipAd.SettingRow"
                 android:layout_marginTop="8dp"
@@ -823,7 +1440,7 @@
             </LinearLayout>
 
             <!--
-                排查工具的红色警示（v1.21.15）。
+                排查工具的说明条（v1.21.15，原为红色警示）。
 
                 纯净版以前是直接把这一组藏起来的，现在按需求露出来可开关，
                 但那几个开关会往本机写日志 / 打开模拟页——普通用户不该碰。
@@ -833,18 +1450,24 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:background="@drawable/bg_soft_danger"
+                android:background="@drawable/bg_soft_block"
                 android:orientation="horizontal"
                 android:paddingStart="12dp"
                 android:paddingTop="9dp"
                 android:paddingEnd="12dp"
                 android:paddingBottom="9dp">
 
+                <!--
+                    这是「分组说明」，不是「出了问题」。
+                    原来用红色描边 + 红字，在页面上跟顶部警示区抢注意力，
+                    看的人会以为诊断工具本身报错了。改成中性色 + 主色感叹号，
+                    真正的警示只留在顶部那一处。
+                -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="⚠"
-                    android:textColor="@color/danger"
+                    android:text="ⓘ"
+                    android:textColor="@color/brand"
                     android:textSize="13sp" />
 
                 <TextView
@@ -855,7 +1478,7 @@
                     android:layout_weight="1"
                     android:lineSpacingExtra="2dp"
                     android:text="@string/diag_group_warn"
-                    android:textColor="@color/danger"
+                    android:textColor="@color/text_secondary"
                     android:textSize="11.5sp" />
             </LinearLayout>
             <LinearLayout
@@ -1034,80 +1657,6 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- 官方版本校验 -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/cardOfficial"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="18dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <View
-                    android:id="@+id/vOfficialDot"
-                    android:layout_width="8dp"
-                    android:layout_height="8dp"
-                    android:background="@drawable/dot_status" />
-
-                <TextView
-                    android:id="@+id/tvOfficialTitle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="9dp"
-                    android:layout_weight="1"
-                    android:text="@string/official_checking"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/tvOfficialFp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:textColor="@color/text_tertiary"
-                    android:textSize="11sp"
-                    tools:text="A08A35DC" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/tvOfficialHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:lineSpacingExtra="2dp"
-                android:text="@string/official_hint"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp" />
-
-            <!-- 只在非官方版本时出现：一条红色拦阻提示 -->
-            <TextView
-                android:id="@+id/tvOfficialWarn"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_soft_warn"
-                android:lineSpacingExtra="3dp"
-                android:paddingStart="12dp"
-                android:paddingTop="10dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="10dp"
-                android:text="@string/official_tampered"
-                android:textColor="@color/danger"
-                android:textSize="12sp"
-                android:visibility="gone" />
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
-
     <!-- 更新方式 -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
@@ -1124,7 +1673,7 @@
                 style="@style/TextAppearance.SkipAd.Section"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/update_title" />
+                android:text="@string/update_title_offline" />
 
             <TextView
                 android:id="@+id/tvUpdateBody"

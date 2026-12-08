@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    售卖版「调试版」的文案覆盖。
+
+    与正式售卖版的差别只有一个：名字里多「调试」两个字，方便在无障碍列表里区分。
+    卡密批次（BUILD_SALT）跟正式版完全一样 —— 这样正式版发出去的卡密
+    在这个包里一样能激活，用来验证卡密有效性的才是同一套东西。
+
+    多出来的能力（可调体验期）在 LicenseActivity 里由 BuildConfig.LICENSE_TWEAK 控制。
+-->
+<resources>
+
+    <string name="app_name">一闪·调试</string>
+    <string name="service_label">跳跳·开屏跳过（正式版·调试）</string>
+
+    <string name="app_tagline">开屏广告自动跳过 · 卡密授权 · 可调体验期（调试）</string>
+
+    <string name="update_title">关于版本</string>
+    <string name="update_body">这是售卖版的调试包，不对外分发，也不提供任何下载地址。\n\n它就是用来验卡密的：授权页里有「调试 · 调整体验期」，可以随手把状态改成还剩 N 天或已过期，然后拿真卡密试一次，看能不能把「已过期」变回「永久使用」。\n\n注意：它和正式售卖版用的是同一套卡密规则，所以能激活的卡密在正式版里也一定能激活。</string>
+
+    <string name="guide_privacy">跳跳不联网、不上报、不截屏；记忆规则只保存控件 id / 文案 / 相对位置。\n卡密不上传、不绑设备。\n这一版仅供内部测试卡密与到期逻辑，不要分发。\n作者 HAN WEI · 售卖版调试包</string>
+
+    <string name="row_feedback_sub">本机打包成一份文件，你决定发给谁 —— 应用自己不联网</string>
+
+</resources>
