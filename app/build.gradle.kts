@@ -60,6 +60,10 @@ val licenseSecret = "9f3c7a1e5b8d2460c4e8f1a35d7b9026c1d4e7f0a3b6c9d2e5f8a1b4c7d
  */
 val updateRepo = "hanwei24/skipad-android"
 val updateManifestBeta = "https://raw.githubusercontent.com/$updateRepo/main/update/latest-beta.json"
+// 国内直连 raw.githubusercontent 时常被墙，所以给两条镜像：反代优先、CDN 兜底。
+// 客户端按 raw → 反代 → CDN 顺序试，哪个通就用哪个（见 UpdateChecker.candidates）。
+val updateManifestBetaMirrorProxy = "https://ghproxy.net/$updateManifestBeta"
+val updateManifestBetaMirrorCdn = "https://cdn.jsdelivr.net/gh/$updateRepo@main/update/latest-beta.json"
 
 android {
     namespace = "com.littlesauce.skipad"
@@ -99,6 +103,8 @@ android {
         // 入口按钮也就不显示。只有 online / devOnline 在下面各自打开。
         buildConfigField("boolean", "HAS_UPDATE", "false")
         buildConfigField("String", "UPDATE_MANIFEST", "\"\"")
+        buildConfigField("String", "UPDATE_MANIFEST_PROXY", "\"\"")
+        buildConfigField("String", "UPDATE_MANIFEST_CDN", "\"\"")
     }
 
     /**
@@ -131,6 +137,8 @@ android {
             buildConfigField("boolean", "ONLINE", "true")
             buildConfigField("boolean", "HAS_UPDATE", "true")
             buildConfigField("String", "UPDATE_MANIFEST", "\"$updateManifestBeta\"")
+            buildConfigField("String", "UPDATE_MANIFEST_PROXY", "\"$updateManifestBetaMirrorProxy\"")
+            buildConfigField("String", "UPDATE_MANIFEST_CDN", "\"$updateManifestBetaMirrorCdn\"")
         }
         // v1.22.1：调试版也要分「离线 / 联网」两种。
         // 自查页（广告靶子、压测、手势自测）在 main 里，所以 devOnline 天然带着它们；
@@ -143,6 +151,8 @@ android {
             // 调试联网版也带自更新：靶子机上的测试包要能自己升到新包。
             buildConfigField("boolean", "HAS_UPDATE", "true")
             buildConfigField("String", "UPDATE_MANIFEST", "\"$updateManifestBeta\"")
+            buildConfigField("String", "UPDATE_MANIFEST_PROXY", "\"$updateManifestBetaMirrorProxy\"")
+            buildConfigField("String", "UPDATE_MANIFEST_CDN", "\"$updateManifestBetaMirrorCdn\"")
         }
         // ── 售卖版（v1.23.0）──────────────────────────────────────────────
         // 和免费公测版的区别只有三条：要卡密、试用 7 天、更新入口整段隐藏。

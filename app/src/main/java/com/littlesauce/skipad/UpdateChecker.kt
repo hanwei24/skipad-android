@@ -64,12 +64,29 @@ object UpdateChecker {
      * 「连上了，但没有比当前新的版本（或被用户忽略）」。两者要分开，否则用户点一次
      * 检查更新，分不清是「已是最新」还是「网断了」。
      */
+    /**
+     * 清单的候选地址，按顺序试。
+     *
+     * 国内直连 raw.githubusercontent.com 经常被墙，所以除主地址外还有
+     * 一条反代（ghproxy.net）和一条 CDN（jsDelivr）。三个都拿不到才算「连不上」。
+     * 顺序有讲究：raw 最快且不经过第三方；反代其次；CDN 可能有一段时间的缓存延迟，放最后。
+     */
+    private val candidates: List<String>
+        get() = listOf(
+            BuildConfig.UPDATE_MANIFEST,
+            BuildConfig.UPDATE_MANIFEST_PROXY,
+            BuildConfig.UPDATE_MANIFEST_CDN
+        ).filter { it.isNotBlank() }.distinct()
+
     fun check(ctx: Context, cb: (ok: Boolean, info: Info?) -> Unit) {
         if (!enabled) { cb(true, null); return }
         val app = ctx.applicationContext
         io.execute {
-            val fetched = runCatching { fetchManifest() }
-            val info = fetched.getOrNull()
+            var info: Info? = null
+            for (url in candidates) {
+                info = runCatching { fetchManifest(url) }.getOrNull()
+                if (info != null) break
+            }
             val cur = BuildConfig.VERSION_CODE
             val ignored = Prefs.updateIgnoredCode(app)
             val out = info?.takeIf { it.code > cur && it.code != ignored }
@@ -78,10 +95,10 @@ object UpdateChecker {
         }
     }
 
-    private fun fetchManifest(): Info {
-        val conn = (URL(BuildConfig.UPDATE_MANIFEST).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 8000
+    private fun fetchManifest(url: String): Info {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 6000
+            readTimeout = 6000
             requestMethod = "GET"
             // raw.githubusercontent 会按 UA 做缓存分层，给个明确 UA 免得拿到空响应
             setRequestProperty("User-Agent", "TiaoTiao/${BuildConfig.VERSION_NAME}")
@@ -124,20 +141,30 @@ object UpdateChecker {
             val part = File(dir, "tiaotiao-${info.name}.apk.part")
             val ok = runCatching {
                 part.delete()
-                (URL(info.url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000
-                    readTimeout = 20000
-                    setRequestProperty("User-Agent", "TiaoTiao/${BuildConfig.VERSION_NAME}")
-                    instanceFollowRedirects = true
-                }.let { c ->
-                    try {
-                        if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
-                        c.inputStream.use { i -> part.outputStream().use { o -> i.copyTo(o, 64 * 1024) } }
-                    } finally {
-                        c.disconnect()
-                    }
+                // Release 资产同样可能被墙：直链拿不到就过一次反代（只换下载地址，sha256 仍按清单核对，
+                // 所以镜像作弊也换不掉内容）。
+                var done = false
+                for (u in listOf(info.url, "https://ghproxy.net/${info.url}").distinct()) {
+                    val one = runCatching {
+                        (URL(u).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 10000
+                            readTimeout = 20000
+                            setRequestProperty("User-Agent", "TiaoTiao/${BuildConfig.VERSION_NAME}")
+                            instanceFollowRedirects = true
+                        }.let { c ->
+                            try {
+                                if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
+                                c.inputStream.use { i -> part.outputStream().use { o -> i.copyTo(o, 64 * 1024) } }
+                            } finally {
+                                c.disconnect()
+                            }
+                        }
+                        true
+                    }.getOrDefault(false)
+                    if (one && part.length() > 0) { done = true; break }
+                    part.delete()
                 }
-                sha256(part) == info.sha256 && part.length() > 0
+                done && sha256(part) == info.sha256
             }.getOrDefault(false)
 
             if (ok) {
