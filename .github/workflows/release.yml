@@ -46,11 +46,28 @@ jobs:
       - name: 还原签名库
         run: |
           mkdir -p keystore
-          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > keystore/release.jks
+          # 先把 Secret 里的换行/空格去掉再解码：粘贴时被自动折行是这次构建失败的头号原因
+          RAW="${{ secrets.KEYSTORE_B64 }}"
+          echo "KEYSTORE_B64 长度=${#RAW}（正常应为 5880）"
+          printf '%s' "$RAW" | tr -d '\r\n \t' | base64 -d > keystore/release.jks
+          echo "解码后大小=$(stat -c%s keystore/release.jks) 字节（正常 4408）"
+          ALIAS="${{ secrets.KEY_ALIAS }}"
+          [ -z "$ALIAS" ] && ALIAS=skipad
+          echo "keyAlias=${ALIAS}"
+          # 先自检：库坏或密码错，这里就红，并给出人话原因
+          if ! keytool -list -keystore keystore/release.jks -storepass "${{ secrets.KEYSTORE_PASS }}" > /dev/null 2>/tmp/kt.err; then
+            echo "::error::签名库读不出来，检查 KEYSTORE_B64 是否完整（应 5880 字符）、KEYSTORE_PASS 是否正确"
+            cat /tmp/kt.err; exit 1
+          fi
+          if ! keytool -list -keystore keystore/release.jks -storepass "${{ secrets.KEYSTORE_PASS }}" | grep -q "^${ALIAS},"; then
+            echo "::error::签名库里没有别名 ${ALIAS}，实际条目："
+            keytool -list -keystore keystore/release.jks -storepass "${{ secrets.KEYSTORE_PASS }}" | grep -E ",\s" | sed 's/,.*//'
+            exit 1
+          fi
           cat > keystore/keystore.properties <<EOF
           storeFile=release.jks
           storePassword=${{ secrets.KEYSTORE_PASS }}
-          keyAlias=${{ secrets.KEY_ALIAS }}
+          keyAlias=${ALIAS}
           keyPassword=${{ secrets.KEY_PASS }}
           EOF
 
