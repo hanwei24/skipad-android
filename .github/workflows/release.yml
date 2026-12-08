@@ -111,6 +111,25 @@ jobs:
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
+      - name: 校验产物（签名 / 权限 / 数量）
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          N=0
+          for f in dist/*.apk; do
+            N=$((N+1))
+            # 签名必须是官方指纹；用错 keystore 的话这一步就红，别等发出去才发现
+            FP=$("$BT/apksigner" verify --print-certs "$f" | grep -m1 'SHA-256 digest' | awk '{print $NF}' | cut -c1-8)
+            [ "$FP" = "a08a35dc" ] || { echo "签名不对：$f -> $FP"; exit 1; }
+            # 离线变体绝不能带 INTERNET
+            INT=$("$BT/aapt2" dump badging "$f" | grep -c "uses-permission: name='android.permission.INTERNET'")
+            case "$f" in
+              *online*) [ "$INT" = "1" ] || { echo "联网包缺 INTERNET：$f"; exit 1; } ;;
+              *)        [ "$INT" = "0" ] || { echo "离线包带了 INTERNET：$f"; exit 1; } ;;
+            esac
+          done
+          echo "校验通过：$N 个包，签名与权限都符合预期"
+          [ "$N" -ge 5 ] || { echo "产物数量异常：$N"; exit 1; }
+
       - name: 上传 Release
         uses: softprops/action-gh-release@v2
         with:
