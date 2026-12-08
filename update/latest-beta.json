@@ -2,6 +2,6 @@
   "versionCode": 59,
   "versionName": "1.24.14",
   "url": "https://github.com/hanwei24/skipad-android/releases/download/v1.24.14/tiaotiao-online-v59.apk",
-  "sha256": "e4239c4101e5c84b3e6fdf98578923b13dc54970b4527e3db6412cbde1ef6dd3",
-  "notes": "联网版新增「检查更新」：只取版本清单，发现新版才下载，装前核对 SHA-256 与签名"
+  "sha256": "329b0b1cef990334b8ef7f8ac56730cfabd960fd0f14dbd451d2fcab2c193665",
+  "notes": "见 Release 说明"
 }
