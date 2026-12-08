@@ -51,6 +51,7 @@ jobs:
           echo "KEYSTORE_B64 长度=${#RAW}（正常应为 5880）"
           printf '%s' "$RAW" | tr -d '\r\n \t' | base64 -d > keystore/release.jks
           echo "解码后大小=$(stat -c%s keystore/release.jks) 字节（正常 4408）"
+          echo "解码后 SHA-256=$(sha256sum keystore/release.jks | cut -d' ' -f1)（正常以 aa0e6bcd 开头）"
           ALIAS="${{ secrets.KEY_ALIAS }}"
           [ -z "$ALIAS" ] && ALIAS=skipad
           echo "keyAlias=${ALIAS}"
